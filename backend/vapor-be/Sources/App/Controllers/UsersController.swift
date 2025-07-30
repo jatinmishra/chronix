@@ -1,0 +1,60 @@
+//
+//  UsersController.swift
+//  vapor-be
+//
+//  Created by Jatin on 30/07/25.
+//
+
+import Vapor
+import Fluent
+
+struct UsersController: RouteCollection {
+    func boot(routes: RoutesBuilder) throws {
+        let users = routes.grouped("api", "users")
+        users.post("signup", use: signup)
+
+        let passwordProtected = users.grouped(UserAuthenticator())
+        passwordProtected.post("login", use: login)
+    }
+
+    // DTOs for User actions
+    struct CreateUserDTO: Content, Validatable {
+        let name: String
+        let email: String
+        let password: String
+        
+        static func validations(_ validations: inout Validations) {
+            validations.add("name", as: String.self, is: !.empty)
+            validations.add("email", as: String.self, is: .email)
+            validations.add("password", as: String.self, is: .count(8...))
+        }
+    }
+    struct PublicUserDTO: Content { let id: UUID; let name: String; let email: String }
+    struct LoginRequestDTO: Content { let email: String; let password: String }
+    struct TokenDTO: Content { let token: String }
+
+    func signup(req: Request) async throws -> PublicUserDTO {
+        try CreateUserDTO.validate(content: req)
+        let createDTO = try req.content.decode(CreateUserDTO.self)
+
+        guard try await User.query(on: req.db).filter(\.$email == createDTO.email).first() == nil else {
+            throw Abort(.conflict, reason: "A user with this email already exists.")
+        }
+
+        let passwordHash = try Bcrypt.hash(createDTO.password)
+        let user = User(name: createDTO.name, email: createDTO.email, passwordHash: passwordHash)
+        
+        try await user.save(on: req.db)
+        return PublicUserDTO(id: try user.requireID(), name: user.name, email: user.email)
+    }
+
+    func login(req: Request) async throws -> TokenDTO {
+        let user = try req.auth.require(User.self)
+        let payload = UserToken(
+            exp: .init(value: Date().addingTimeInterval(60 * 60 * 24)), // 24-hour token
+            sub: .init(value: try user.requireID().uuidString)
+        )
+        let token = try req.jwt.sign(payload)
+        return TokenDTO(token: token)
+    }
+}
