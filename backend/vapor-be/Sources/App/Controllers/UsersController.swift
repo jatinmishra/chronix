@@ -11,13 +11,18 @@ import Fluent
 struct UsersController: RouteCollection {
     func boot(routes: RoutesBuilder) throws {
         let users = routes.grouped("api", "users")
+        
+        // --- Public Routes ---
         users.post("signup", use: signup)
-
         let passwordProtected = users.grouped(UserAuthenticator())
         passwordProtected.post("login", use: login)
+
+        // --- Token Protected Routes (New) ---
+        let tokenProtected = users.grouped(UserToken.authenticator(), UserToken.guardMiddleware(), UserLoader())
+        tokenProtected.put("profile", use: updateProfile)
     }
 
-    // DTOs for User actions
+    // MARK: - DTOs
     struct CreateUserDTO: Content, Validatable {
         let name: String
         let email: String
@@ -29,10 +34,17 @@ struct UsersController: RouteCollection {
             validations.add("password", as: String.self, is: .count(8...))
         }
     }
+    
+    // DTO for updating the user's profile (New)
+    struct UpdateUserDTO: Content {
+        let name: String
+    }
+    
     struct PublicUserDTO: Content { let id: UUID; let name: String; let email: String }
     struct LoginRequestDTO: Content { let email: String; let password: String }
     struct TokenDTO: Content { let token: String }
 
+    // MARK: - Public Methods
     func signup(req: Request) async throws -> PublicUserDTO {
         try CreateUserDTO.validate(content: req)
         let createDTO = try req.content.decode(CreateUserDTO.self)
@@ -56,5 +68,16 @@ struct UsersController: RouteCollection {
         )
         let token = try req.jwt.sign(payload)
         return TokenDTO(token: token)
+    }
+    
+    // MARK: - Protected Methods (New)
+    func updateProfile(req: Request) async throws -> PublicUserDTO {
+        let user = try req.auth.require(User.self)
+        let updateDTO = try req.content.decode(UpdateUserDTO.self)
+        
+        user.name = updateDTO.name
+        try await user.save(on: req.db)
+        
+        return PublicUserDTO(id: try user.requireID(), name: user.name, email: user.email)
     }
 }
