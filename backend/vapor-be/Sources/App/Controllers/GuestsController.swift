@@ -7,6 +7,7 @@
 
 import Vapor
 import Fluent
+import VaporToOpenAPI
 
 struct GuestsController: RouteCollection {
     func boot(routes: RoutesBuilder) throws {
@@ -14,11 +15,48 @@ struct GuestsController: RouteCollection {
         let tokenProtected = guests.grouped(UserToken.authenticator(), UserToken.guardMiddleware())
 
         tokenProtected.post(use: create)
+            .openAPI(
+                summary: "Create a new guest",
+                body: .type(Guest.self),
+                contentType: .application(.json),
+                response: .type(Guest.self),
+                responseContentType: .application(.json),
+                auth: .bearer()
+            )
         tokenProtected.get(use: getAll)
+            .openAPI(
+                summary: "Get all guests.",
+                contentType: .application(.json),
+                response: .type([Guest].self),
+                responseContentType: .application(.json),
+                auth: .bearer()
+            )
         tokenProtected.group(":guestID") { guest in
             guest.get(use: get)
+                .openAPI(
+                    summary: "Get a single guest by ID.",
+                    contentType: .application(.json),
+                    response: .type(Guest.self),
+                    responseContentType: .application(.json),
+                    auth: .bearer()
+                )
             guest.put(use: update)
+                .openAPI(
+                    summary: "Update a guest",
+                    body: .type(Guest.self),
+                    contentType: .application(.json),
+                    response: .type(Guest.self),
+                    responseContentType: .application(.json),
+                    auth: .bearer()
+                )
             guest.delete(use: delete)
+                .openAPI(
+                    summary: "Delete a guest.",
+                    contentType: .application(.json),
+                    response: .type(Guest.self),
+                    responseContentType: .application(.json),
+                    auth: .bearer()
+                )
         }
     }
 

@@ -2,6 +2,7 @@ import Fluent
 import FluentPostgresDriver
 import Vapor
 import JWT
+import VaporToOpenAPI
 
 public func configure(_ app: Application) async throws {
     // Middleware
@@ -23,6 +24,13 @@ public func configure(_ app: Application) async throws {
         app.logger.critical("JWT_SECRET not set in environment.")
         throw Abort(.internalServerError, reason: "JWT_SECRET not configured.")
     }
+    
+    app.middleware.use(
+        FileMiddleware(
+            publicDirectory: app.directory.publicDirectory,
+            defaultFile: "index.html"
+        )
+    )
 
     // Migrations
     app.migrations.add(CreateUser())

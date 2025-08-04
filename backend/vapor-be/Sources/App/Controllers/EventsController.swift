@@ -7,6 +7,7 @@
 
 import Vapor
 import Fluent
+import VaporToOpenAPI
 
 struct EventsController: RouteCollection {
     func boot(routes: RoutesBuilder) throws {
@@ -14,11 +15,47 @@ struct EventsController: RouteCollection {
         let tokenProtected = events.grouped(UserToken.authenticator(), UserToken.guardMiddleware(), UserLoader())
         
         tokenProtected.post(use: create)
+            .openAPI(
+                summary: "Create a new event",
+                body: .type(EventDTO.self),
+                contentType: .application(.json),
+                response: .type(EventDTO.self),
+                responseContentType: .application(.json),
+                auth: .bearer()
+            )
         tokenProtected.get(use: getAllForUser)
+            .openAPI(
+                summary: "Get all events for the current user",
+                contentType: .application(.json),
+                response: .type([EventDTO].self),
+                responseContentType: .application(.json),
+                auth: .bearer()
+            )
         tokenProtected.group(":eventID") { event in
             event.get(use: get)
+                .openAPI(
+                    summary: "Get a single event by ID",
+                    contentType: .application(.json),
+                    response: .type(EventDTO.self),
+                    responseContentType: .application(.json),
+                    auth: .bearer()
+                )
             event.put(use: update)
+                .openAPI(
+                    summary: "Update an event",
+                    body: .type(EventDTO.self),
+                    contentType: .application(.json),
+                    response: .type(EventDTO.self),
+                    responseContentType: .application(.json),
+                    auth: .bearer()
+                )
             event.delete(use: delete)
+                .openAPI(
+                    summary: "Delete an event",
+                    contentType: .application(.json),
+                    responseContentType: .application(.json),
+                    auth: .bearer()
+                )
             event.get("guests", use: getGuestsForEvent)
             event.post("guests", ":guestID", use: addGuest)
             event.delete("guests", ":guestID", use: removeGuest)

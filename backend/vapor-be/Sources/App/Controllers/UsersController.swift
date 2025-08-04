@@ -7,6 +7,7 @@
 
 import Vapor
 import Fluent
+import VaporToOpenAPI
 
 struct UsersController: RouteCollection {
     func boot(routes: RoutesBuilder) throws {
@@ -14,12 +15,46 @@ struct UsersController: RouteCollection {
         
         // --- Public Routes ---
         users.post("signup", use: signup)
+            .openAPI(
+                summary: "Register a new user",
+                description: "Creates a new user account.",
+                body: .type(CreateUserDTO.self),
+                contentType: .application(.json),
+                response: .type(PublicUserDTO.self),
+                responseContentType: .application(.json)
+            )
+        
         let passwordProtected = users.grouped(UserAuthenticator())
         passwordProtected.post("login", use: login)
+            .openAPI(
+                summary: "Log in a user",
+                description: "Authenticates a user and returns a JWT.",
+                body: .type(LoginRequestDTO.self),
+                contentType: .application(.json),
+                response: .type(TokenDTO.self),
+                responseContentType: .application(.json)
+            )
         
         let tokenProtected = users.grouped(UserToken.authenticator(), UserToken.guardMiddleware(), UserLoader())
         tokenProtected.get("profile", use: getProfile)
+            .openAPI(
+                summary: "Get current user's profile",
+                description: "Fetches the profile information for the authenticated user.",
+                contentType: .application(.json),
+                response: .type(PublicUserDTO.self),
+                responseContentType: .application(.json),
+                auth: .bearer()
+            )
         tokenProtected.put("profile", use: updateProfile)
+            .openAPI(
+                summary: "Update current user's profile",
+                description: "Updates the name of the authenticated user.",
+                body: .type(UpdateUserDTO.self),
+                contentType: .application(.json),
+                response: .type(PublicUserDTO.self),
+                responseContentType: .application(.json),
+                auth: .bearer()
+            )
     }
     
     // MARK: - DTOs

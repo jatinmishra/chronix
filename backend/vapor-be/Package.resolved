@@ -1,5 +1,5 @@
 {
-  "originHash" : "4953bcd34b4dc7cdc070e19075024ac7b42bfcebd72c3d5c1ba5f2d8a71c38bf",
+  "originHash" : "7ec45dacdb54b2cc8ceebff93d410016a704d272d1987889769c49895a249d39",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -299,6 +299,15 @@
       }
     },
     {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax.git",
+      "state" : {
+        "revision" : "0687f71944021d616d34d922343dcef086855920",
+        "version" : "600.0.1"
+      }
+    },
+    {
       "identity" : "swift-system",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-system.git",
@@ -308,12 +317,30 @@
       }
     },
     {
+      "identity" : "swiftopenapi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/dankinsoid/SwiftOpenAPI.git",
+      "state" : {
+        "revision" : "c2752c9f51b585524c96e012d326e7f04c9882db",
+        "version" : "2.24.1"
+      }
+    },
+    {
       "identity" : "vapor",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/vapor/vapor.git",
       "state" : {
         "revision" : "3636f443474769147828a5863e81a31f6f30e92c",
         "version" : "4.115.1"
+      }
+    },
+    {
+      "identity" : "vaportoopenapi",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/dankinsoid/VaporToOpenAPI.git",
+      "state" : {
+        "revision" : "cbb31ff1d5ef97d43056145bdb9ce2a54daced9d",
+        "version" : "4.8.3"
       }
     },
     {
