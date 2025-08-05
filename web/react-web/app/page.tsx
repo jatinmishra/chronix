@@ -43,11 +43,6 @@ const LandingPage = () => {
         <Button onClick={() => router.push('/login')} className="px-8 py-3 text-lg">Login</Button>
         <Button onClick={() => router.push('/signup')} variant="secondary" className="px-8 py-3 text-lg">Sign Up</Button>
       </div>
-      <div className="mt-6">
-        <Button onClick={handleDemoLogin} variant="ghost" className="px-8 py-3 text-lg text-primary" disabled={isDemoLoading}>
-          {isDemoLoading ? 'Logging in...' : 'Explore with a Demo Account'}
-        </Button>
-      </div>
     </div>
   );
 };
