@@ -28,3 +28,6 @@ chronix/
 └── README.md       # This file
 
 ```
+# Note
+This repo is built to be used as a learning launchpad. It is designed to mimic a real production software product.
+Please provide improvements and additions.
