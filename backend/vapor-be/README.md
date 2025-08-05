@@ -17,12 +17,11 @@ Welcome to the official backend repository for the Chronix Event Management appl
 
 This project is built with a modern, server-side Swift stack, focusing on performance and type safety.
 
-- **Framework**: Vapor 4 – The most popular server-side Swift framework.
-- **Language**: Swift 5.10+
-- **Database**: PostgreSQL – A powerful, open-source object-relational database system.
-- **ORM**: Fluent – Vapor's native object-relational mapping framework for interacting with the database.
-- **Authentication**: JWT (JSON Web Tokens) – For securing API endpoints and managing user sessions.
-- **API Documentation**: VaporToOpenAPI – For auto-generating interactive Swagger/OpenAPI documentation.
+- **Framework**: [Vapor 4](https://vapor.codes/) – The most popular server-side Swift framework.
+- **Database**: [PostgreSQL](https://www.postgresql.org/) – A powerful, open-source object-relational database system.
+- **ORM**: [Fluent](https://docs.vapor.codes/4.0/fluent/overview/) – Vapor's native object-relational mapping framework for interacting with the database.
+- **Authentication**: [JWT (JSON Web Tokens)](https://jwt.io/) – For securing API endpoints and managing user sessions.
+- **API Documentation**: [VaporToOpenAPI](https://github.com/dankinsoid/VaporToOpenAPI) – For auto-generating interactive Swagger/OpenAPI documentation.
 
 ---
 
@@ -30,7 +29,8 @@ This project is built with a modern, server-side Swift stack, focusing on perfor
 
 The database consists of four main tables to manage users, events, guests, and their relationships.
 
-```erDiagram
+```mermaid
+erDiagram
     users {
         UUID id PK
         String name
