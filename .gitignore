@@ -6,3 +6,4 @@
 backend/.DS_Store
 /web/react-web/.next
 /web/react-web/node_modules
+/mobile/ios/Chronix/Chronix.xcodeproj/project.xcworkspace/xcuserdata

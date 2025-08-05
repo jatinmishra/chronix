@@ -9,15 +9,30 @@ import SwiftUI
 
 struct MainView: View {
     @StateObject private var authState = AuthenticationState()
-    
+    @State private var isShowingSplash = true // State to control the splash screen
+
     var body: some View {
-        if authState.isAuthenticated {
-            AppTabView()
-                .environmentObject(authState)
-        } else {
-            LoginView(onLoginSuccess: {
-                authState.isAuthenticated = true
-            })
+        ZStack {
+            if isShowingSplash {
+                SplashScreenView()
+            } else if authState.isAuthenticated {
+                // User is logged in, show the main tab view
+                AppTabView()
+                    .environmentObject(authState)
+            } else {
+                // User is not logged in, show the login view
+                LoginView(onLoginSuccess: {
+                    authState.isAuthenticated = true
+                })
+            }
+        }
+        .onAppear {
+            // Show the splash screen for 2 seconds, then proceed
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                withAnimation {
+                    isShowingSplash = false
+                }
+            }
         }
     }
 }
@@ -32,21 +47,21 @@ struct AppTabView: View {
                     Label("Events", systemImage: "calendar")
                 }
             
-            GuestsListView()
+            Text("Guests Tab")
                 .tabItem {
                     Label("Guests", systemImage: "person.2.fill")
                 }
             
-            // Placeholder for Settings
-            SettingsView(onLogout: authState.logout)
-                .tabItem {
-                    Label("Settings", systemImage: "gear")
-                }
+            Button("Logout") {
+                authState.logout()
+            }
+            .tabItem {
+                Label("Settings", systemImage: "gear")
+            }
         }
     }
 }
 
-// A simple observable object to manage the global authentication state
 @MainActor
 class AuthenticationState: ObservableObject {
     @Published var isAuthenticated: Bool
