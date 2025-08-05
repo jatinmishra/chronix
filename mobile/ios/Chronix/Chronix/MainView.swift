@@ -9,7 +9,7 @@ import SwiftUI
 
 struct MainView: View {
     @StateObject private var authState = AuthenticationState()
-    @State private var isShowingSplash = true // State to control the splash screen
+    @State private var isShowingSplash = true
 
     var body: some View {
         ZStack {
@@ -47,17 +47,15 @@ struct AppTabView: View {
                     Label("Events", systemImage: "calendar")
                 }
             
-            Text("Guests Tab")
+            GuestsListView()
                 .tabItem {
                     Label("Guests", systemImage: "person.2.fill")
                 }
             
-            Button("Logout") {
-                authState.logout()
-            }
-            .tabItem {
-                Label("Settings", systemImage: "gear")
-            }
+            SettingsView(onLogout: authState.logout)
+                .tabItem {
+                    Label("Settings", systemImage: "gear")
+                }
         }
     }
 }
