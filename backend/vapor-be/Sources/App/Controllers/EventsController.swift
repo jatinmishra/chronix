@@ -77,6 +77,11 @@ struct EventsController: RouteCollection {
         let user = try req.auth.require(User.self)
         let createData = try req.content.decode(EventDTO.self)
         
+        // Ensure the end time is after the start time.
+        guard createData.endDateTime > createData.startDateTime else {
+            throw Abort(.badRequest, reason: "Event end time must be after the start time.")
+        }
+        
         let event = Event(
             name: createData.name,
             startDateTime: createData.startDateTime,
@@ -132,6 +137,11 @@ struct EventsController: RouteCollection {
         
         guard event.$user.id == user.id else {
             throw Abort(.forbidden)
+        }
+        
+        // Ensure the end time is after the start time.
+        guard event.endDateTime > event.startDateTime else {
+            throw Abort(.badRequest, reason: "Event end time must be after the start time.")
         }
         
         event.name = updateData.name
