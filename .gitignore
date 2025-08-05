@@ -4,3 +4,5 @@
 .DS_Store
 .DS_Store
 backend/.DS_Store
+/web/react-web/.next
+/web/react-web/node_modules
