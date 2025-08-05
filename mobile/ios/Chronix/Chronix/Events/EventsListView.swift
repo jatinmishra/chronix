@@ -28,12 +28,20 @@ public struct EventsListView: View {
                 List {
                     ForEach(events) { event in
                         NavigationLink(destination: EventDetailView(event: event)) {
-                            VStack(alignment: .leading) {
-                                Text(event.name ?? "Untitled Event").font(.headline)
-                                Text(event.startDateTime ?? .now, style: .date)
-                                    .font(.subheadline)
-                                    .foregroundColor(.secondary)
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(event.name ?? "Untitled Event")
+                                        .font(.headline)
+                                    Text(event.startDateTime ?? .now, style: .date)
+                                        .font(.subheadline)
+                                        .foregroundColor(.secondary)
+                                }
+                                
+                                Spacer()
+                                
+                                EventStatusBadge(event: event)
                             }
+                            .padding(.vertical, 4)
                         }
                     }
                 }
