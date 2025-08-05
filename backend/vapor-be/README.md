@@ -30,7 +30,8 @@ This project is built with a modern, server-side Swift stack, focusing on perfor
 
 The database consists of four main tables to manage users, events, guests, and their relationships.
 
-```erDiagram
+```mermaid
+erDiagram
     users {
         UUID id PK
         String name
