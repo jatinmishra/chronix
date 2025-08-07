@@ -10,6 +10,7 @@ import SwiftUI
 struct MainView: View {
     @StateObject private var authState = AuthenticationState()
     @State private var isShowingSplash = true
+    let dataRepository: DataRepository
 
     var body: some View {
         ZStack {
@@ -17,8 +18,8 @@ struct MainView: View {
                 SplashScreenView()
             } else if authState.isAuthenticated {
                 // User is logged in, show the main tab view
-                AppTabView()
-                    .environmentObject(authState)
+                AppTabView(dataRepository: dataRepository)
+                                .environmentObject(authState)
             } else {
                 // User is not logged in, show the login view
                 LoginView(onLoginSuccess: {
@@ -39,20 +40,21 @@ struct MainView: View {
 
 struct AppTabView: View {
     @EnvironmentObject var authState: AuthenticationState
+    let dataRepository: DataRepository
     
     var body: some View {
         TabView {
-            EventsListView()
+            EventsListView(dataRepository: dataRepository)
                 .tabItem {
                     Label("Events", systemImage: "calendar")
                 }
             
-            GuestsListView()
+            GuestsListView(dataRepository: dataRepository)
                 .tabItem {
                     Label("Guests", systemImage: "person.2.fill")
                 }
             
-            SettingsView(onLogout: authState.logout)
+            SettingsView(dataRepository: dataRepository, onLogout: authState.logout)
                 .tabItem {
                     Label("Settings", systemImage: "gear")
                 }

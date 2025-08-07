@@ -24,7 +24,7 @@ public protocol DataRepository {
 
 /// The main implementation of the DataRepository.
 @MainActor
-public final class ChronixDataRepository: DataRepository {
+public final class ChronixDataRepository: DataRepository, ObservableObject {
     private let apiClient: APIClient
     private let persistenceController: PersistenceController
     private let keychainService: KeychainService

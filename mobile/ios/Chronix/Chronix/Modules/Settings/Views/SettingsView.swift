@@ -8,13 +8,14 @@
 import SwiftUI
 
 public struct SettingsView: View {
-    @StateObject private var viewModel = SettingsViewModel()
+    @StateObject private var viewModel: SettingsViewModel
     
     // This will be passed from the MainView to handle the logout action
     let onLogout: () -> Void
     
-    public init(onLogout: @escaping () -> Void) {
+    public init(dataRepository: DataRepository, onLogout: @escaping () -> Void) {
         self.onLogout = onLogout
+        _viewModel = StateObject(wrappedValue: SettingsViewModel(dataRepository: dataRepository))
     }
     
     public var body: some View {

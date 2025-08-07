@@ -10,7 +10,7 @@ import CoreData
 
 public struct GuestsListView: View {
     @Environment(\.managedObjectContext) private var viewContext
-    @StateObject private var viewModel = GuestsListViewModel()
+    @StateObject private var viewModel: GuestsListViewModel
 
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \GuestEntity.name, ascending: true)],
@@ -19,7 +19,9 @@ public struct GuestsListView: View {
 
     @State private var showingAddGuestSheet = false
 
-    public init() {}
+    public init(dataRepository: DataRepository) {
+        _viewModel = StateObject(wrappedValue: GuestsListViewModel(dataRepository: dataRepository))
+    }
 
     public var body: some View {
         NavigationView {

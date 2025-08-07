@@ -11,7 +11,7 @@ import CoreData
 public struct EventsListView: View {
     @Environment(\.managedObjectContext) private var viewContext
     
-    @StateObject private var viewModel = EventsListViewModel()
+    @StateObject private var viewModel: EventsListViewModel
 
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \EventEntity.startDateTime, ascending: true)],
@@ -20,7 +20,9 @@ public struct EventsListView: View {
 
     @State private var showingAddEventSheet = false
 
-    public init() {}
+    public init(dataRepository: DataRepository) {
+        _viewModel = StateObject(wrappedValue: EventsListViewModel(dataRepository: dataRepository))
+    }
 
     public var body: some View {
         NavigationView {

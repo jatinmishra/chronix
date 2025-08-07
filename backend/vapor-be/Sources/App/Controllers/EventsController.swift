@@ -149,7 +149,6 @@ struct EventsController: RouteCollection {
         event.endDateTime = updateData.endDateTime
         event.notes = updateData.notes
         
-        // --- THIS IS THE CORRECTED LOGIC ---
         if let guestIDs = updateData.guestIDs {
             // 1. Find the new set of guests from the database.
             let guestsToAttach = try await Guest.query(on: req.db).filter(\.$id ~~ guestIDs).all()
@@ -163,7 +162,6 @@ struct EventsController: RouteCollection {
         
         try await event.$guests.load(on: req.db)
         
-        // This mapping logic needs to be updated to match the model
         let guestDTOs = try event.guests.map { guest in
             return Guest(id: try guest.requireID(), name: guest.name,phone: guest.phone, email: guest.email, notes: guest.notes)
         }

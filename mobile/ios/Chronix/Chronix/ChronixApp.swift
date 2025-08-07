@@ -10,10 +10,11 @@ import SwiftUI
 @main
 struct ChronixApp: App {
     let persistenceController = PersistenceController.shared
+    @StateObject private var dataRepository = ChronixDataRepository()
     var body: some Scene {
         WindowGroup {
-            MainView()
-                .environment(\.managedObjectContext, persistenceController.container.viewContext)
+            MainView(dataRepository: dataRepository)
+                            .environment(\.managedObjectContext, persistenceController.container.viewContext)
         }
     }
 }
