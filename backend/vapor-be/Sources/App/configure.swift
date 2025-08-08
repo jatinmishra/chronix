@@ -14,6 +14,7 @@ public func configure(_ app: Application) async throws {
     let cors = CORSMiddleware(configuration: corsConfiguration)
     // Add the CORS middleware to the beginning of the chain
     app.middleware.use(cors, at: .beginning)
+    app.middleware.use(LoggingMiddleware(), at: .beginning)
     
     // Middleware
     app.middleware.use(FileMiddleware(publicDirectory: app.directory.publicDirectory))

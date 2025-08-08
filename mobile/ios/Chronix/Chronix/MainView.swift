@@ -67,13 +67,16 @@ class AuthenticationState: ObservableObject {
     @Published var isAuthenticated: Bool
     
     private let keychainService: KeychainService
+    private let persistenceController: PersistenceController
     
-    init(keychainService: KeychainService = .shared) {
+    init(keychainService: KeychainService = .shared, persistenceController: PersistenceController = .shared) {
         self.keychainService = keychainService
+        self.persistenceController = persistenceController
         self.isAuthenticated = keychainService.getToken() != nil
     }
     
     func logout() {
+        persistenceController.deleteAllData()
         keychainService.deleteToken()
         isAuthenticated = false
     }

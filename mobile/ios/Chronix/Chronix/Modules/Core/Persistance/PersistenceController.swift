@@ -26,11 +26,28 @@ public class PersistenceController {
         container.viewContext.automaticallyMergesChangesFromParent = true
     }
     
-    /// A specific controller for SwiftUI previews, using an in-memory store.
-    public static var preview: PersistenceController = {
-        let result = PersistenceController(inMemory: true)
-        let viewContext = result.container.viewContext
-        // Add sample data for previews here if needed
-        return result
-    }()
+    /// Deletes all event and guest data from the Core Data store.
+    public func deleteAllData() {
+        let context = container.viewContext
+        
+        let entityNames = ["EventEntity", "GuestEntity"]
+        
+        for entityName in entityNames {
+            let fetchRequest: NSFetchRequest<NSFetchRequestResult> = NSFetchRequest(entityName: entityName)
+            let deleteRequest = NSBatchDeleteRequest(fetchRequest: fetchRequest)
+            
+            do {
+                try context.execute(deleteRequest)
+            } catch let error as NSError {
+                print("Error deleting data for entity \(entityName): \(error), \(error.userInfo)")
+            }
+        }
+        
+        // Save the changes to persist the deletions.
+        do {
+            try context.save()
+        } catch {
+            print("Error saving context after deleting all data: \(error)")
+        }
+    }
 }
