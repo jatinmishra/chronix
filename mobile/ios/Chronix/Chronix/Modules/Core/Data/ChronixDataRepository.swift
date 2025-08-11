@@ -128,11 +128,36 @@ public final class ChronixDataRepository: ObservableObject, DataRepository {
     }
     
     public func createGuest(with details: GuestDTO) async throws {
-        // Implementation for creating a guest
+        guard let token = keychainService.getToken() else {
+            throw APIError(error: true, reason: "User not authenticated.")
+        }
+        
+        var request = try (apiClient as! ChronixAPIClient).request(for: .guests, method: .POST, body: details)
+        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        
+        let createdGuest: Guest = try await apiClient.execute(request)
+        
+        let context = persistenceController.container.newBackgroundContext()
+        try await context.perform {
+            self.updateOrCreateGuestEntity(from: createdGuest, in: context)
+            try context.save()
+        }
     }
     
     public func updateGuest(_ guest: GuestEntity, with details: GuestDTO) async throws {
-        // Implementation for updating a guest
+        guard let token = keychainService.getToken(), let guestID = guest.id else {
+            throw APIError(error: true, reason: "Cannot update guest: missing token or ID.")
+        }
+        
+        let endpointPath = "guests/\(guestID.uuidString)"
+        var request = try (apiClient as! ChronixAPIClient).request(for: .custom(path: endpointPath), method: .PUT, body: details)
+        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        
+        let updatedGuest: Guest = try await apiClient.execute(request)
+        
+        let context = persistenceController.container.viewContext
+        self.updateOrCreateGuestEntity(from: updatedGuest, in: context)
+        try context.save()
     }
     
     public func deleteGuest(_ guest: GuestEntity) async throws {
