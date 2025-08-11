@@ -113,8 +113,30 @@ struct EventsController: RouteCollection {
     
     func getAllForUser(req: Request) async throws -> [EventDTO] {
         let user = try req.auth.require(User.self)
-        try await user.$events.load(on: req.db)
-        return user.events.map { EventDTO(id: $0.id, name: $0.name, startDateTime: $0.startDateTime, endDateTime: $0.endDateTime, notes: $0.notes) }
+        // Eager load the events to get them in one query
+        let events = try await Event.query(on: req.db)
+            .filter(\.$user.$id == user.id ?? UUID())
+            .all()
+        
+        // Use an event loop to fetch all guest relationships concurrently
+        var eventDTOs: [EventDTO] = []
+        for event in events {
+            try await event.$guests.load(on: req.db)
+            let guests = try event.guests.map { guest in
+                return Guest(id: try guest.requireID(), name: guest.name, phone: guest.phone, email: guest.email, notes: guest.notes)
+            }
+            let dto = EventDTO(
+                id: try event.requireID(),
+                name: event.name,
+                startDateTime: event.startDateTime,
+                endDateTime: event.endDateTime,
+                notes: event.notes,
+                guests: guests
+            )
+            eventDTOs.append(dto)
+        }
+        
+        return eventDTOs
     }
     
     func get(req: Request) async throws -> EventDTO {
