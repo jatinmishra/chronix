@@ -109,8 +109,8 @@ export default function EventsPage() {
                                 </CardContent>
                             </button>
                             <div className="p-4 border-t">
-                                <Button variant="secondary" className="w-full gap-2" onClick={() => handleOpenVideoModal(event)}>
-                                    <Icon name="Film" className="w-4 h-4" /> Create Video
+                                <Button variant="secondary" className="gap-2 px-4 py-2" onClick={() => handleOpenVideoModal(event)}>
+                                    <Icon name="Film" className="w-4 h-4" /> Create Video Invitation
                                 </Button>
                             </div>
                         </Card>
