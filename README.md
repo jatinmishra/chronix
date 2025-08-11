@@ -43,9 +43,11 @@ https://github.com/user-attachments/assets/7a51854a-6d88-4eac-83b2-4668a7e7d3a6
 
 ### Mobile (iOS)
 
-
 https://github.com/user-attachments/assets/ef633ad8-8dfa-4498-af79-ddc12c5cd7c5
 
+# References
+Backend: https://github.com/jatinmishra/chronix/tree/main/backend/vapor-be#readme
 
+Web: https://github.com/jatinmishra/chronix/tree/main/web/react-web#readme
 
 
