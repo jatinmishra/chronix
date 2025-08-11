@@ -4,6 +4,9 @@
 Welcome to the official **monorepo** for the **Chronix Event Management** application.  
 This project is a full-stack solution designed to provide a seamless experience for managing events and guests across multiple platforms.
 
+This repo is built to be used as a full stack development learning launchpad. It is designed to mimic a real production software product.
+Improvements and additions are welcome!
+
 ## 🧩 Tech Stack
 
 This repository contains the complete codebase for:
@@ -22,12 +25,27 @@ Each major component of the application lives in its own dedicated directory.
 ```
 
 chronix/
-├── backend/        # The Swift/Vapor backend server
-├── mobile/ios/     # The native SwiftUI iOS application
-├── web/            # The Next.js/React web application
-└── README.md       # This file
+├── backend/vapor-be        # The Swift/Vapor backend server
+├── mobile/ios/             # The native SwiftUI iOS application
+├── web/react-web           # The Next.js/React web application
 
 ```
-# Note
-This repo is built to be used as a learning launchpad. It is designed to mimic a real production software product.
-Please provide improvements and additions.
+
+## Demo
+
+### Web
+
+https://github.com/user-attachments/assets/5b9331de-83b6-4675-a41a-c4a66cbb55b0
+
+### API doc (swagger)
+
+https://github.com/user-attachments/assets/7a51854a-6d88-4eac-83b2-4668a7e7d3a6
+
+### Mobile (iOS)
+
+
+https://github.com/user-attachments/assets/ef633ad8-8dfa-4498-af79-ddc12c5cd7c5
+
+
+
+
