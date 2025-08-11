@@ -200,7 +200,7 @@ http://127.0.0.1:8080
 Once the server is running, open your browser and go to:
 
 ```
-http://127.0.0.1:8080/api/docs
+http://127.0.0.1:8080/swagger/
 ```
 
 Here you’ll find the interactive Swagger UI documentation.
