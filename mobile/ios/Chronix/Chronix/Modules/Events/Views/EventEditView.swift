@@ -19,59 +19,61 @@ public struct EventEditView: View {
     }
     
     public var body: some View {
-        NavigationView {
-            Form {
-                Section(header: Text("Event Info")) {
-                    TextField("Event Name", text: $viewModel.eventName)
-                    DatePicker("Starts", selection: $viewModel.startDate)
-                    DatePicker("Ends", selection: $viewModel.endDate)
-                }
-                
-                Section(header: Text("Guests")) {
-                    NavigationLink(destination: GuestSelectionView(allGuests: viewModel.allGuests, selectedGuestIDs: $viewModel.selectedGuestIDs)) {
-                        HStack {
-                            Text("Select Guests")
-                            Spacer()
-                            Text("\(viewModel.selectedGuestIDs.count) selected")
-                                .foregroundColor(.secondary)
+        ZStack {
+            NavigationView {
+                Form {
+                    Section(header: Text("Event Info")) {
+                        TextField("Event Name", text: $viewModel.eventName)
+                        DatePicker("Starts", selection: $viewModel.startDate)
+                        DatePicker("Ends", selection: $viewModel.endDate)
+                    }
+                    
+                    Section(header: Text("Guests")) {
+                        NavigationLink(destination: GuestSelectionView(allGuests: viewModel.allGuests, selectedGuestIDs: $viewModel.selectedGuestIDs)) {
+                            HStack {
+                                Text("Select Guests")
+                                Spacer()
+                                Text("\(viewModel.selectedGuestIDs.count) selected")
+                                    .foregroundColor(.secondary)
+                            }
                         }
                     }
+                    
+                    Section(header: Text("Notes")) {
+                        TextEditor(text: $viewModel.notes)
+                            .frame(height: 100)
+                    }
                 }
-                
-                Section(header: Text("Notes")) {
-                    TextEditor(text: $viewModel.notes)
-                        .frame(height: 100)
-                }
-            }
-            .navigationTitle(viewModel.navigationTitle)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        Task {
-                            if await viewModel.saveChanges() {
-                                dismiss()
+                .navigationTitle(viewModel.navigationTitle)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            Task {
+                                await viewModel.saveChanges()
                             }
                         }
                     }
                 }
-            }
-            .overlay {
-                if viewModel.isLoading {
-                    ProgressView("Saving...").tint(.primary)
+                .disabled(viewModel.didSaveSuccessfully)
+                .alert("Error", isPresented: .constant(viewModel.errorMessage != nil), actions: {
+                    Button("OK") { viewModel.errorMessage = nil }
+                }, message: {
+                    Text(viewModel.errorMessage ?? "")
+                })
+                .onAppear {
+                    viewModel.loadAllGuests(from: viewContext)
                 }
             }
-            .alert("Error", isPresented: .constant(viewModel.errorMessage != nil), actions: {
-                Button("OK") { viewModel.errorMessage = nil }
-            }, message: {
-                Text(viewModel.errorMessage ?? "")
-            })
-            .onAppear {
-                // We pass the view's context to the ViewModel here,
-                // after the view has been properly initialized.
-                viewModel.loadAllGuests(from: viewContext)
+            if viewModel.didSaveSuccessfully {
+                Color.white.opacity(0.9).edgesIgnoringSafeArea(.all)
+                LottieView(name: "success", onAnimationFinished: {
+                    // Dismiss the sheet after the animation completes.
+                    dismiss()
+                })
+                .frame(width: 200, height: 200)
             }
         }
     }

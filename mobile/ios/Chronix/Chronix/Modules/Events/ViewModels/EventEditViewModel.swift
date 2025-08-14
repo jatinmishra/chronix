@@ -23,6 +23,8 @@ final class EventEditViewModel: ObservableObject {
     @Published var allGuests: [GuestEntity] = []
     @Published var selectedGuestIDs: Set<UUID> = []
     
+    @Published var didSaveSuccessfully = false
+    
     private var event: EventEntity?
     private let dataRepository: DataRepository
     
@@ -84,6 +86,7 @@ final class EventEditViewModel: ObservableObject {
             }
             
             isLoading = false
+            didSaveSuccessfully = true
             return true
         } catch {
             errorMessage = "Failed to save event."
