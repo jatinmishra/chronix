@@ -27,16 +27,18 @@ public final class EventsListViewModel: ObservableObject {
     
     /// Triggers a data refresh from the backend.
     func refreshData() {
+        Task { await refresh() }
+    }
+    
+    /// Also used by pull-to-refresh, which waits for it to finish.
+    func refresh() async {
         isLoading = true
         errorMessage = nil
-        
-        Task {
-            do {
-                try await dataRepository.refreshEvents()
-            } catch {
-                errorMessage = (error as? APIError)?.reason ?? "Failed to fetch events."
-            }
-            isLoading = false
+        do {
+            try await dataRepository.refreshEvents()
+        } catch {
+            errorMessage = (error as? APIError)?.reason ?? String(localized: "Could not reach the server. Showing saved events.")
         }
+        isLoading = false
     }
 }

@@ -12,6 +12,8 @@ This repository contains the official web client for the **Chronix Event Managem
 - **Guest Management**: Full CRUD functionality for guests, displayed in a clean tabular format.
 - **Relationship Management**: Easily associate and manage guests for each event.
 - **Client-Side Routing**: Fast and smooth navigation powered by Next.js App Router.
+- **Unsaved-changes warning**: The event and guest editors ask before discarding edits.
+- **Preferences**: Theme, language (English, Spanish, Hindi), time zone, week start, default event length, start view and event reminders. They are saved in the browser, not on the account. Reminders appear only while Chronix is open in a tab.
 
 ---
 
@@ -19,9 +21,9 @@ This repository contains the official web client for the **Chronix Event Managem
 
 This project is built with a cutting-edge, production-grade frontend stack:
 
-- **Framework**: [Next.js 14+](https://nextjs.org/) (App Router)
+- **Framework**: [Next.js 16](https://nextjs.org/) (App Router)
 - **Language**: [TypeScript](https://www.typescriptlang.org/)
-- **UI Library**: [React 18](https://react.dev/)
+- **UI Library**: [React 19](https://react.dev/)
 - **Styling**: [Tailwind CSS](https://tailwindcss.com/) (utility-first)
 - **State Management**: [React Context](https://react.dev/learn/passing-data-deeply-with-context) (authentication state)
 - **Icons**: [Lucide React](https://lucide.dev/) (lightweight SVG icons)
@@ -47,16 +49,22 @@ chronix-web/
 │   ├── layout.tsx          # Root layout
 │   └── page.tsx            # Main entry/landing page
 ├── components/
-│   ├── shared/             # App-specific components (Sidebar, Modals, etc.)
-│   └── ui/                 # Reusable UI primitives (Button, Card, etc.)
+│   ├── events/             # Dashboard, calendar, event panels
+│   ├── guests/             # Guest form and picker
+│   ├── layout/             # App shell, page header, sign-in screen
+│   ├── shared/             # Icon and place search
+│   ├── video/              # Video invitation preview
+│   └── ui/                 # Reusable primitives (Button, Modal, Toasts, etc.)
 ├── hooks/
 │   └── useAuth.tsx         # Authentication hook and context
 ├── lib/
-│   └── api.ts              # Central API client
+│   ├── api.ts              # Central API client
+│   ├── events.ts           # Status, grouping and calendar maths
+│   └── datetime.ts         # Local time and API time
 ├── types/
 │   └── api.ts              # API model types
 ├── globals.css             # Global styles & Tailwind directives
-└── ...                     # Config files (next.config.js, tsconfig.json)
+└── ...                     # Config files (next.config.mjs, tsconfig.json)
 
 ````
 
@@ -68,7 +76,7 @@ Follow these steps to get the web application running on your local machine.
 
 ### Prerequisites
 
-- **Node.js** (v18.17 or later)
+- **Node.js** (v22.18 or later)
 - **npm** or **yarn**
 - A running instance of the **Chronix API Backend**
 
@@ -77,8 +85,8 @@ Follow these steps to get the web application running on your local machine.
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/chronix-web.git
-cd chronix-web
+git clone https://github.com/jatinmishra/chronix.git
+cd chronix/web/react-web
 ````
 
 ---
@@ -95,14 +103,11 @@ npm install
 
 The web app needs to know where your Chronix backend is running.
 
-* Open the API service file:
+Copy the example environment file and change the URL if your backend is elsewhere:
 
-```ts
-// lib/api.ts
-const API_BASE_URL = 'http://localhost:8080/api';
+```bash
+cp .env.example .env.local
 ```
-
-* Update `API_BASE_URL` to match your backend server address.
 
 ---
 
@@ -120,3 +125,10 @@ http://localhost:3000
 
 You should now see the Chronix landing page. You can log in or sign up.
 
+---
+
+## Checks
+
+```bash
+npm run lint && npm run typecheck && npm test && npm run build
+```

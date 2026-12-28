@@ -1,104 +1,83 @@
-//
-//  GuestsController.swift
-//  vapor-be
-//
-//  Created by Jatin on 30/07/25.
-//
-
 import Vapor
 import Fluent
 import VaporToOpenAPI
 
+/// Guests belong to the user who created them.
 struct GuestsController: RouteCollection {
-    func boot(routes: RoutesBuilder) throws {
+    func boot(routes: any RoutesBuilder) throws {
         let guests = routes.grouped("api", "guests")
-        let tokenProtected = guests.grouped(UserToken.authenticator(), UserToken.guardMiddleware())
+        let protected = guests.grouped(UserToken.authenticator(), UserToken.guardMiddleware(), UserLoader())
 
-        tokenProtected.post(use: create)
+        protected.post(use: create)
             .openAPI(
                 summary: "Create a new guest",
-                body: .type(Guest.self),
+                body: .type(GuestDTO.self),
                 contentType: .application(.json),
-                response: .type(Guest.self),
+                response: .type(GuestDTO.self),
                 responseContentType: .application(.json),
                 auth: .bearer()
             )
-        tokenProtected.get(use: getAll)
+        protected.get(use: getAll)
             .openAPI(
-                summary: "Get all guests.",
-                contentType: .application(.json),
-                response: .type([Guest].self),
+                summary: "Get all guests of the current user",
+                response: .type([GuestDTO].self),
                 responseContentType: .application(.json),
                 auth: .bearer()
             )
-        tokenProtected.group(":guestID") { guest in
+        protected.group(":guestID") { guest in
             guest.get(use: get)
                 .openAPI(
-                    summary: "Get a single guest by ID.",
-                    contentType: .application(.json),
-                    response: .type(Guest.self),
+                    summary: "Get a single guest by ID",
+                    response: .type(GuestDTO.self),
                     responseContentType: .application(.json),
                     auth: .bearer()
                 )
             guest.put(use: update)
                 .openAPI(
-                    summary: "Update a guest",
-                    body: .type(Guest.self),
+                    summary: "Replace a guest",
+                    body: .type(GuestDTO.self),
                     contentType: .application(.json),
-                    response: .type(Guest.self),
+                    response: .type(GuestDTO.self),
                     responseContentType: .application(.json),
                     auth: .bearer()
                 )
             guest.delete(use: delete)
-                .openAPI(
-                    summary: "Delete a guest.",
-                    contentType: .application(.json),
-                    response: .type(Guest.self),
-                    responseContentType: .application(.json),
-                    auth: .bearer()
-                )
+                .openAPI(summary: "Delete a guest", auth: .bearer())
         }
     }
 
-    // Since guests aren't owned by users directly, we just check auth.
-    // In a real app, you might scope this so only users who have events
-    // with a guest can see/edit them. For now, any auth'd user can manage guests.
-
-    func create(req: Request) async throws -> Guest {
-        let guest = try req.content.decode(Guest.self)
-        try await guest.save(on: req.db)
-        return guest
+    @Sendable
+    func create(req: Request) async throws -> GuestDTO {
+        let userID = try req.auth.require(User.self).requireID()
+        return try await GuestService.create(try decode(req), userID: userID, on: req.db)
     }
 
-    func getAll(req: Request) async throws -> [Guest] {
-        try await Guest.query(on: req.db).all()
+    @Sendable
+    func getAll(req: Request) async throws -> [GuestDTO] {
+        let userID = try req.auth.require(User.self).requireID()
+        return try await GuestService.list(userID: userID, on: req.db)
     }
 
-    func get(req: Request) async throws -> Guest {
-        guard let guest = try await Guest.find(req.parameters.get("guestID"), on: req.db) else {
-            throw Abort(.notFound)
-        }
-        return guest
+    @Sendable
+    func get(req: Request) async throws -> GuestDTO {
+        try GuestDTO(try await Guest.find(for: req))
     }
 
-    func update(req: Request) async throws -> Guest {
-        let updatedGuestData = try req.content.decode(Guest.self)
-        guard let guest = try await Guest.find(req.parameters.get("guestID"), on: req.db) else {
-            throw Abort(.notFound)
-        }
-        guest.name = updatedGuestData.name
-        guest.email = updatedGuestData.email
-        guest.phone = updatedGuestData.phone
-        guest.notes = updatedGuestData.notes
-        try await guest.save(on: req.db)
-        return guest
+    @Sendable
+    func update(req: Request) async throws -> GuestDTO {
+        let userID = try req.auth.require(User.self).requireID()
+        let guest = try await Guest.find(for: req)
+        return try await GuestService.update(guest, with: try decode(req), userID: userID, on: req.db)
     }
 
+    @Sendable
     func delete(req: Request) async throws -> HTTPStatus {
-        guard let guest = try await Guest.find(req.parameters.get("guestID"), on: req.db) else {
-            throw Abort(.notFound)
-        }
-        try await guest.delete(on: req.db)
+        try await Guest.find(for: req).delete(on: req.db)
         return .noContent
+    }
+
+    private func decode(_ req: Request) throws -> GuestDTO {
+        try GuestDTO.validate(content: req)
+        return try req.content.decode(GuestDTO.self)
     }
 }

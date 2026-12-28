@@ -10,7 +10,9 @@ import Combine
 
 @MainActor
 final class LoginViewModel: ObservableObject {
+    @Published var name = ""
     @Published var email = ""
+    @Published var isSigningUp = false
     @Published var password = ""
     @Published var errorMessage: String?
     @Published var isLoading = false
@@ -36,25 +38,21 @@ final class LoginViewModel: ObservableObject {
         
         Task {
             do {
-                let loginRequest = LoginRequestDTO(email: email, password: password)
-                let request = try (apiClient as! ChronixAPIClient).request(for: .login, method: .POST, body: loginRequest)
-                
-                let tokenDTO: TokenDTO = try await apiClient.execute(request)
+                if isSigningUp {
+                    try await apiClient.signup(name: name, email: email, password: password)
+                    // The account exists now, so a failed login below should not try to create it again.
+                    isSigningUp = false
+                }
+                let tokenDTO = try await apiClient.login(email: email, password: password)
                 keychainService.saveToken(tokenDTO.token)
                 
                 // Switch back to the main thread to call the completion handler
                 onLoginSuccess()
                 
             } catch {
-                errorMessage = (error as? APIError)?.reason ?? "An unknown error occurred."
+                errorMessage = (error as? APIError)?.reason ?? String(localized: "An unknown error occurred.")
             }
             isLoading = false
         }
     }
-}
-
-// DTO for login request body
-private struct LoginRequestDTO: Encodable {
-    let email: String
-    let password: String
 }

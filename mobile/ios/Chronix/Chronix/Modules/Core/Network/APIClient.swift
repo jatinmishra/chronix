@@ -7,86 +7,75 @@
 
 import Foundation
 
-/// A client for making network requests to the Chronix backend.
+/// Everything the app asks of the Chronix backend. `RESTAPIClient` and
+/// `GraphQLAPIClient` both implement it, so screens do not know which is in use.
 public protocol APIClient {
-    func execute<T: Decodable>(_ request: URLRequest) async throws -> T
+    func signup(name: String, email: String, password: String) async throws
+    func login(email: String, password: String) async throws -> TokenDTO
+    func currentUser() async throws -> User
+    func updateCurrentUser(_ details: UpdateUserDTO) async throws -> User
+    func events() async throws -> [Event]
+    func createEvent(_ details: EventDTO) async throws -> Event
+    func updateEvent(id: UUID, _ details: EventDTO) async throws -> Event
+    func deleteEvent(id: UUID) async throws
+    func guests() async throws -> [Guest]
+    func createGuest(_ details: GuestDTO) async throws -> Guest
+    func updateGuest(id: UUID, _ details: GuestDTO) async throws -> Guest
+    func deleteGuest(id: UUID) async throws
+    func searchPlaces(_ query: String) async throws -> [PlaceSuggestion]
+    func place(id: String) async throws -> Place
 }
 
+/// The protocol chosen in Settings.
+public enum APIProtocol: String, CaseIterable {
+    case rest, graphql
+
+    static var selected: APIProtocol {
+        UserDefaults.standard.string(forKey: PreferenceKey.apiProtocol).flatMap(APIProtocol.init) ?? .rest
+    }
+}
+
+/// The client the app uses. It reads the setting on every call, so a change
+/// applies at once.
 public final class ChronixAPIClient: APIClient {
-    private let session: URLSession
-    private let baseURL = URL(string: "http://127.0.0.1:8080/api")!
+    private let rest: RESTAPIClient
+    private let graphql: GraphQLAPIClient
 
     public init(session: URLSession = .shared) {
-        self.session = session
+        let http = HTTPTransport(session: session)
+        rest = RESTAPIClient(http: http)
+        graphql = GraphQLAPIClient(http: http)
     }
-    
-    /// Executes a network request, decodes the response, and returns it.
-    /// - Parameter request: The URLRequest to execute.
-    /// - Returns: A decoded object of type T.
-    public func execute<T: Decodable>(_ request: URLRequest) async throws -> T {
-        let (data, response) = try await session.data(for: request)
-        
-        guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
-            // Try to decode an error response from the backend
-            if let apiError = try? JSONDecoder().decode(APIError.self, from: data) {
-                throw apiError
-            }
-            throw URLError(.badServerResponse)
-        }
-        
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601 // Match Vapor's date format
-        return try decoder.decode(T.self, from: data)
+
+    private var client: APIClient { APIProtocol.selected == .graphql ? graphql : rest }
+
+    public func signup(name: String, email: String, password: String) async throws {
+        try await client.signup(name: name, email: email, password: password)
     }
-    
-    func execute(_ request: URLRequest) async throws {
-        let (_, response) = try await session.data(for: request)
-        
-        guard let httpResponse = response as? HTTPURLResponse, (200...299).contains(httpResponse.statusCode) else {
-            throw URLError(.badServerResponse)
-        }
+    public func login(email: String, password: String) async throws -> TokenDTO {
+        try await client.login(email: email, password: password)
     }
-    
-    // Helper to create requests
-    public func request(for endpoint: Endpoint, method: HTTPMethod, body: (any Encodable)? = nil) throws -> URLRequest {
-        var request = URLRequest(url: baseURL.appendingPathComponent(endpoint.path))
-        request.httpMethod = method.rawValue
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-
-        if let body {
-            let encoder = JSONEncoder()
-            encoder.dateEncodingStrategy = .iso8601
-            request.httpBody = try encoder.encode(body)
-        }
-        return request
+    public func currentUser() async throws -> User { try await client.currentUser() }
+    public func updateCurrentUser(_ details: UpdateUserDTO) async throws -> User {
+        try await client.updateCurrentUser(details)
     }
-}
-
-// MARK: - API Infrastructure
-
-public struct APIError: Codable, Error {
-    public let error: Bool
-    public let reason: String
-}
-
-public enum HTTPMethod: String {
-    case GET, POST, PUT, DELETE
-}
-
-public enum Endpoint {
-    case signup
-    case login
-    case events
-    case guests
-    case custom(path: String)
-    
-    var path: String {
-        switch self {
-        case .signup: return "users/signup"
-        case .login: return "users/login"
-        case .events: return "events"
-        case .guests: return "guests"
-        case .custom(let path): return path
-        }
+    public func events() async throws -> [Event] { try await client.events() }
+    public func createEvent(_ details: EventDTO) async throws -> Event { try await client.createEvent(details) }
+    public func updateEvent(id: UUID, _ details: EventDTO) async throws -> Event {
+        try await client.updateEvent(id: id, details)
     }
+    public func deleteEvent(id: UUID) async throws { try await client.deleteEvent(id: id) }
+    public func guests() async throws -> [Guest] { try await client.guests() }
+    public func createGuest(_ details: GuestDTO) async throws -> Guest { try await client.createGuest(details) }
+    public func updateGuest(id: UUID, _ details: GuestDTO) async throws -> Guest {
+        try await client.updateGuest(id: id, details)
+    }
+    public func deleteGuest(id: UUID) async throws { try await client.deleteGuest(id: id) }
+    public func searchPlaces(_ query: String) async throws -> [PlaceSuggestion] {
+        try await client.searchPlaces(query)
+    }
+    public func place(id: String) async throws -> Place { try await client.place(id: id) }
+
+    /// Older servers only speak REST, so the app checks before switching.
+    public func isGraphQLAvailable() async -> Bool { await graphql.isAvailable() }
 }

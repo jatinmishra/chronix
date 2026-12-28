@@ -14,7 +14,7 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "jsx": "preserve",
+    "jsx": "react-jsx",
     "incremental": true,
     "plugins": [
       {
@@ -24,16 +24,38 @@
     "paths": {
       "@/*": [
         "./*"
+      ],
+      "react": [
+        "./node_modules/@types/react"
+      ],
+      "react/*": [
+        "./node_modules/@types/react/*"
+      ],
+      "remotion": [
+        "./node_modules/remotion"
+      ],
+      "@remotion/*": [
+        "./node_modules/@remotion/*"
+      ],
+      "zod": [
+        "./node_modules/zod"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true,
+    "target": "ES2017"
   },
   "include": [
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next/types/**/*.ts"
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "chronix-video/node_modules",
+    "chronix-video/src/Root.tsx",
+    "chronix-video/src/index.ts",
+    "chronix-video/remotion.config.ts"
   ]
 }

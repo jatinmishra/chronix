@@ -8,31 +8,22 @@
 import SwiftUI
 
 struct EventStatusBadge: View {
-    let event: EventEntity
+    let status: EventStatus
 
-    private var status: (text: String, color: Color) {
-        let now = Date()
-        guard let start = event.startDateTime, let end = event.endDateTime else {
-            return ("Unknown", .gray)
+    private var style: (text: LocalizedStringKey, color: Color) {
+        switch status {
+        case .live: return ("Live now", .green)
+        case .upcoming: return ("Upcoming", .accentColor)
+        case .past: return ("Ended", .secondary)
         }
-
-        if now > end {
-            return ("Completed", .gray)
-        }
-        if now >= start && now <= end {
-            return ("Running", .green)
-        }
-        return ("Upcoming", .blue)
     }
 
     var body: some View {
-        Text(status.text)
-            .font(.caption2)
-            .fontWeight(.medium)
-            .padding(.horizontal, 8)
+        Text(style.text)
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(status.color.opacity(0.15))
-            .foregroundColor(status.color)
-            .cornerRadius(12)
+            .background(style.color.opacity(0.14), in: Capsule())
+            .foregroundStyle(style.color)
     }
 }

@@ -1,98 +1,86 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { apiService } from '@/lib/api';
-import { Button } from '@/components/ui/Button';
-import { Card, CardContent } from '@/components/ui/Card';
+import { useI18n } from '@/hooks/useI18n';
+import { useCallback, useEffect, useState } from 'react';
+import { GuestForm } from '@/components/guests/GuestForm';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Icon } from '@/components/shared/Icon';
-import { GuestFormModal } from '@/components/shared/GuestFormModal';
+import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
+import { EmptyState, ErrorBanner, Skeleton } from '@/components/ui/States';
+import { apiService, errorMessage } from '@/lib/api';
+import type { Event, Guest } from '@/types/api';
 
 export default function GuestsPage() {
-    const [guests, setGuests] = useState<any[]>([]);
-    const [selectedGuest, setSelectedGuest] = useState<any | null>(null);
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [isLoading, setIsLoading] = useState(true);
+    const [data, setData] = useState<{ guests: Guest[]; events: Event[] } | null>(null);
+    const [error, setError] = useState('');
+    const [query, setQuery] = useState('');
+    const [editing, setEditing] = useState<{ guest?: Guest } | null>(null);
+    const { t } = useI18n();
 
-    const fetchGuests = async () => {
-        setIsLoading(true);
-        try {
-            const data = await apiService.getGuests();
-            setGuests(data);
-        } catch (err) {
-            console.error("Failed to fetch guests:", err);
-        } finally {
-            setIsLoading(false);
-        }
-    };
+    const load = useCallback(() =>
+        Promise.all([apiService.getGuests(), apiService.getEvents()])
+            .then(([guests, events]) => { setData({ guests, events }); setError(''); })
+            .catch(err => setError(errorMessage(err))),
+    []);
 
-    useEffect(() => {
-        fetchGuests();
-    }, []);
+    useEffect(() => { load(); }, [load]);
 
-    const handleOpenModal = (guest: any | null = null) => {
-        setSelectedGuest(guest);
-        setIsModalOpen(true);
-    };
-
-    const handleCloseModal = () => {
-        setIsModalOpen(false);
-        setSelectedGuest(null);
-    };
-    
-    const handleSave = () => {
-        handleCloseModal();
-        fetchGuests(); // Refetch guests after saving
-    };
+    const guests = data?.guests ?? [];
+    const matches = guests.filter(g => `${g.name} ${g.email} ${g.phone ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()));
+    const invitations = (id: string) => data?.events.filter(e => e.guests?.some(g => g.id === id)).length ?? 0;
+    const addButton = <Button onClick={() => setEditing({})}><Icon name="UserPlus" className="h-4 w-4" />{t('Add guest')}</Button>;
 
     return (
-        <div>
-            <div className="flex justify-between items-center mb-6">
-                <h2 className="text-3xl font-bold">Guests</h2>
-                <Button className="gap-2 px-4 py-2" onClick={() => handleOpenModal()}>
-                    <Icon name="UserPlus" className="w-4 h-4" /> Add Guest
-                </Button>
-            </div>
+        <>
+            <PageHeader
+                title={t('Guests')}
+                subtitle={!data ? t('Your guest directory') : guests.length === 1 ? t('1 person in your directory') : t('{count} people in your directory', { count: guests.length })}
+                action={addButton}
+            />
+            {error && <ErrorBanner message={error} onRetry={load} />}
 
-            <Card>
-                <CardContent className="p-0">
-                    {isLoading ? (
-                        <p className="p-6 text-center">Loading guests...</p>
+            {data === null ? !error && <Skeleton className="h-64" /> : guests.length === 0 ? (
+                <EmptyState icon="Users" title={t('No guests yet')} text={t('Add the people you invite, then pick them when you plan an event.')}>{addButton}</EmptyState>
+            ) : (
+                <>
+                    <div className="relative mb-4 sm:max-w-sm">
+                        <Icon name="Search" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                        <Input aria-label={t('Search guests')} placeholder={t('Search name, email or phone…')} value={query} onChange={e => setQuery(e.target.value)} className="pl-9" />
+                    </div>
+                    {matches.length === 0 ? (
+                        <EmptyState icon="SearchX" title={t('No matching guests')} text={t('Nothing matches “{query}”.', { query })} />
                     ) : (
-                        <table className="w-full">
-                            <thead className="border-b">
-                                <tr className="text-left text-sm text-muted-foreground">
-                                    <th className="p-4 font-medium">Name</th>
-                                    <th className="p-4 font-medium">Email</th>
-                                    <th className="p-4 font-medium">Phone</th>
-                                    <th className="p-4 font-medium text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {guests.map(guest => (
-                                    <tr key={guest.id} className="border-b last:border-b-0">
-                                        <td className="p-4 font-medium">{guest.name}</td>
-                                        <td className="p-4 text-muted-foreground">{guest.email}</td>
-                                        <td className="p-4 text-muted-foreground">{guest.phone || 'N/A'}</td>
-                                        <td className="p-4 text-right">
-                                            <Button variant="ghost" className="px-4 py-2" onClick={() => handleOpenModal(guest)}>
-                                                Edit
-                                            </Button>
-                                        </td>
-                                    </tr>
+                        <Card>
+                            <ul className="divide-y">
+                                {matches.map(guest => (
+                                    <li key={guest.id}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setEditing({ guest })}
+                                            className="group flex w-full items-center gap-4 px-4 py-3.5 text-left transition first:rounded-t-2xl hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+                                        >
+                                            <Avatar name={guest.name} className="h-10 w-10 text-sm" />
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block truncate font-medium">{guest.name}</span>
+                                                <span className="block truncate text-sm text-muted-foreground">{guest.email}</span>
+                                            </span>
+                                            <span className="hidden w-36 truncate text-sm text-muted-foreground md:block">{guest.phone || '—'}</span>
+                                            <span className="hidden rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground sm:block">
+                                                {invitations(guest.id) === 1 ? t('1 event') : t('{count} events', { count: invitations(guest.id) })}
+                                            </span>
+                                            <Icon name="Pencil" className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
+                                        </button>
+                                    </li>
                                 ))}
-                            </tbody>
-                        </table>
+                            </ul>
+                        </Card>
                     )}
-                </CardContent>
-            </Card>
-            
-            {isModalOpen && (
-                <GuestFormModal 
-                    guest={selectedGuest} 
-                    onClose={handleCloseModal} 
-                    onSave={handleSave} 
-                />
+                </>
             )}
-        </div>
+            {editing && <GuestForm guest={editing.guest} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+        </>
     );
 }

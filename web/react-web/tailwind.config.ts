@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -38,6 +39,13 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+      },
+      fontFamily: {
+        sans: ["var(--font-sans)", "sans-serif"],
+      },
+      boxShadow: {
+        soft: "0 1px 2px rgb(16 12 60 / 0.04), 0 8px 24px -12px rgb(16 12 60 / 0.12)",
+        lift: "0 2px 4px rgb(16 12 60 / 0.05), 0 18px 40px -16px rgb(67 56 202 / 0.25)",
       },
       borderRadius: {
         lg: "var(--radius)",
