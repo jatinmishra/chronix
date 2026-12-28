@@ -1,10 +1,19 @@
+.DS_Store
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Backend
 /backend/vapor-be/.build
 /backend/vapor-be/.swiftpm
 /backend/vapor-be/.vscode
-.DS_Store
-.DS_Store
-backend/.DS_Store
+
+# Web
 /web/react-web/.next
 /web/react-web/node_modules
-/mobile/ios/Chronix/Chronix.xcodeproj/project.xcworkspace/xcuserdata
-/mobile/ios/Chronix/Chronix.xcodeproj/xcuserdata
+*.tsbuildinfo
+
+# Xcode user state
+xcuserdata/
