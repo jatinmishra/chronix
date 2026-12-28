@@ -16,13 +16,15 @@ public struct Event: Codable, Identifiable, Hashable {
     public var endDateTime: Date
     public var notes: String?
     public var guests: [Guest]?
+    public var placeId: String?
 
-    public init(id: UUID, name: String, startDateTime: Date, endDateTime: Date, notes: String? = nil, guests: [Guest]? = nil) {
+    public init(id: UUID, name: String, startDateTime: Date, endDateTime: Date, notes: String? = nil, guests: [Guest]? = nil, placeId: String? = nil) {
         self.id = id
         self.name = name
         self.startDateTime = startDateTime
         self.endDateTime = endDateTime
         self.notes = notes
         self.guests = guests
+        self.placeId = placeId
     }
 }

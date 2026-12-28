@@ -1,5 +1,5 @@
 //
-//  defining.swift
+//  DataRepository.swift
 //  Chronix
 //
 //  Created by Jatin on 31/07/25.
@@ -19,6 +19,8 @@ public protocol DataRepository {
     func updateGuest(_ guest: GuestEntity, with details: GuestDTO) async throws
     func deleteGuest(_ guest: GuestEntity) async throws
     func fetchCurrentUser() async throws -> User
+    func fetchPlace(id: String) async throws -> Place
+    func searchPlaces(_ query: String) async throws -> [PlaceSuggestion]
     func updateCurrentUser(with details: UpdateUserDTO) async throws -> User
 }
 
@@ -26,134 +28,114 @@ public protocol DataRepository {
 public final class ChronixDataRepository: ObservableObject, DataRepository {
     private let apiClient: APIClient
     private let persistenceController: PersistenceController
-    private let keychainService: KeychainService
     
     public init(apiClient: APIClient = ChronixAPIClient(),
-                persistenceController: PersistenceController = .shared,
-                keychainService: KeychainService = .shared) {
+                persistenceController: PersistenceController = .shared) {
         self.apiClient = apiClient
         self.persistenceController = persistenceController
-        self.keychainService = keychainService
     }
     
     // MARK: - Event Methods
     
     public func createEvent(with details: EventDTO) async throws {
-        guard let token = keychainService.getToken() else {
-            throw APIError(error: true, reason: "User not authenticated.")
-        }
+        let generation = persistenceController.generation
+        let createdEventFromAPI = try await apiClient.createEvent(details)
         
-        var request = try (apiClient as! ChronixAPIClient).request(for: .events, method: .POST, body: details)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        let createdEventFromAPI: Event = try await apiClient.execute(request)
-        
-        let context = persistenceController.container.newBackgroundContext()
+        let context = persistenceController.syncContext
         try await context.perform {
+            guard generation == self.persistenceController.generation else { return }
             self.updateOrCreateEventEntity(from: createdEventFromAPI, in: context)
             try context.save()
         }
+        WatchSync.shared.push()
     }
     
     public func refreshEvents() async throws {
-        guard let token = keychainService.getToken() else {
-            throw APIError(error: true, reason: "User not authenticated.")
-        }
+        let generation = persistenceController.generation
+        let remoteEvents = try await apiClient.events()
         
-        var request = try (apiClient as! ChronixAPIClient).request(for: .events, method: .GET)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        let remoteEvents: [Event] = try await apiClient.execute(request)
-        
-        let context = persistenceController.container.newBackgroundContext()
+        let context = persistenceController.syncContext
         try await context.perform {
+            guard generation == self.persistenceController.generation else { return }
             for eventData in remoteEvents {
                 self.updateOrCreateEventEntity(from: eventData, in: context)
             }
+            // Remove events that were deleted elsewhere.
+            let remoteIDs = Set(remoteEvents.map(\.id))
+            for entity in try context.fetch(EventEntity.fetchRequest())
+            where entity.id.map({ !remoteIDs.contains($0) }) ?? true {
+                context.delete(entity)
+            }
             try context.save()
         }
+        WatchSync.shared.push()
     }
     
     public func updateEvent(_ event: EventEntity, with details: EventDTO) async throws {
-        guard let token = keychainService.getToken(), let eventID = event.id else {
-            throw APIError(error: true, reason: "Cannot update event: missing token or ID.")
+        guard let eventID = event.id else {
+            throw APIError(error: true, reason: "Cannot update event: missing ID.")
         }
         
-        let endpointPath = "events/\(eventID.uuidString)"
-        var request = try (apiClient as! ChronixAPIClient).request(for: .custom(path: endpointPath), method: .PUT, body: details)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        let updatedEventFromAPI: Event = try await apiClient.execute(request)
+        let updatedEventFromAPI = try await apiClient.updateEvent(id: eventID, details)
         
         let context = persistenceController.container.viewContext
         self.updateOrCreateEventEntity(from: updatedEventFromAPI, in: context)
         try context.save()
+        WatchSync.shared.push()
     }
     
     public func deleteEvent(_ event: EventEntity) async throws {
-        guard let token = keychainService.getToken(), let eventID = event.id else {
-            throw APIError(error: true, reason: "Cannot delete event: missing token or ID.")
+        guard let eventID = event.id else {
+            throw APIError(error: true, reason: "Cannot delete event: missing ID.")
         }
         
-        let endpointPath = "events/\(eventID.uuidString)"
-        var request = try (apiClient as! ChronixAPIClient).request(for: .custom(path: endpointPath), method: .DELETE)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        try await (apiClient as! ChronixAPIClient).execute(request)
+        try await apiClient.deleteEvent(id: eventID)
         
         let context = persistenceController.container.viewContext
         context.delete(event)
         try context.save()
+        WatchSync.shared.push()
     }
     
     // MARK: - Guest Methods
     
     public func refreshGuests() async throws {
-        guard let token = keychainService.getToken() else {
-            throw APIError(error: true, reason: "User not authenticated.")
-        }
+        let generation = persistenceController.generation
+        let remoteGuests = try await apiClient.guests()
         
-        var request = try (apiClient as! ChronixAPIClient).request(for: .guests, method: .GET)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        let remoteGuests: [Guest] = try await apiClient.execute(request)
-        
-        let context = persistenceController.container.newBackgroundContext()
+        let context = persistenceController.syncContext
         try await context.perform {
+            guard generation == self.persistenceController.generation else { return }
             for guestData in remoteGuests {
                 _ = self.updateOrCreateGuestEntity(from: guestData, in: context)
+            }
+            let remoteIDs = Set(remoteGuests.map(\.id))
+            for entity in try context.fetch(GuestEntity.fetchRequest())
+            where entity.id.map({ !remoteIDs.contains($0) }) ?? true {
+                context.delete(entity)
             }
             try context.save()
         }
     }
     
     public func createGuest(with details: GuestDTO) async throws {
-        guard let token = keychainService.getToken() else {
-            throw APIError(error: true, reason: "User not authenticated.")
-        }
+        let generation = persistenceController.generation
+        let createdGuest = try await apiClient.createGuest(details)
         
-        var request = try (apiClient as! ChronixAPIClient).request(for: .guests, method: .POST, body: details)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        let createdGuest: Guest = try await apiClient.execute(request)
-        
-        let context = persistenceController.container.newBackgroundContext()
+        let context = persistenceController.syncContext
         try await context.perform {
+            guard generation == self.persistenceController.generation else { return }
             self.updateOrCreateGuestEntity(from: createdGuest, in: context)
             try context.save()
         }
     }
     
     public func updateGuest(_ guest: GuestEntity, with details: GuestDTO) async throws {
-        guard let token = keychainService.getToken(), let guestID = guest.id else {
-            throw APIError(error: true, reason: "Cannot update guest: missing token or ID.")
+        guard let guestID = guest.id else {
+            throw APIError(error: true, reason: "Cannot update guest: missing ID.")
         }
         
-        let endpointPath = "guests/\(guestID.uuidString)"
-        var request = try (apiClient as! ChronixAPIClient).request(for: .custom(path: endpointPath), method: .PUT, body: details)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        let updatedGuest: Guest = try await apiClient.execute(request)
+        let updatedGuest = try await apiClient.updateGuest(id: guestID, details)
         
         let context = persistenceController.container.viewContext
         self.updateOrCreateGuestEntity(from: updatedGuest, in: context)
@@ -161,48 +143,35 @@ public final class ChronixDataRepository: ObservableObject, DataRepository {
     }
     
     public func deleteGuest(_ guest: GuestEntity) async throws {
-        guard let token = keychainService.getToken(), let guestID = guest.id else {
-            throw APIError(error: true, reason: "Cannot delete guest: missing token or ID.")
+        guard let guestID = guest.id else {
+            throw APIError(error: true, reason: "Cannot delete guest: missing ID.")
         }
         
-        let endpointPath = "guests/\(guestID.uuidString)"
-        var request = try (apiClient as! ChronixAPIClient).request(for: .custom(path: endpointPath), method: .DELETE)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        try await (apiClient as! ChronixAPIClient).execute(request)
+        try await apiClient.deleteGuest(id: guestID)
         
         let context = persistenceController.container.viewContext
         context.delete(guest)
         try context.save()
     }
     
+    // MARK: - Places
+    
+    public func fetchPlace(id: String) async throws -> Place {
+        try await apiClient.place(id: id)
+    }
+    
+    public func searchPlaces(_ query: String) async throws -> [PlaceSuggestion] {
+        try await apiClient.searchPlaces(query)
+    }
+    
     // MARK: - User Methods
     
     public func fetchCurrentUser() async throws -> User {
-        guard let token = keychainService.getToken() else {
-            throw APIError(error: true, reason: "User not authenticated.")
-        }
-        
-        // The endpoint for the user profile is "users/profile"
-        var request = try (apiClient as! ChronixAPIClient).request(for: .custom(path: "users/profile"), method: .GET)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        // Execute the request and decode the response into our local User model.
-        // The backend's PublicUserDTO has the same structure, so it decodes correctly.
-        let user: User = try await apiClient.execute(request)
-        return user
+        try await apiClient.currentUser()
     }
     
     public func updateCurrentUser(with details: UpdateUserDTO) async throws -> User {
-        guard let token = keychainService.getToken() else {
-            throw APIError(error: true, reason: "User not authenticated.")
-        }
-        
-        var request = try (apiClient as! ChronixAPIClient).request(for: .custom(path: "users/profile"), method: .PUT, body: details)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        
-        let updatedUser: User = try await apiClient.execute(request)
-        return updatedUser
+        try await apiClient.updateCurrentUser(details)
     }
     
     // MARK: - Private Sync Helpers
@@ -221,6 +190,7 @@ public final class ChronixDataRepository: ObservableObject, DataRepository {
         
         entity.name = eventData.name
         entity.notes = eventData.notes
+        entity.placeId = eventData.placeId
         entity.startDateTime = eventData.startDateTime
         entity.endDateTime = eventData.endDateTime
         
@@ -250,6 +220,7 @@ public final class ChronixDataRepository: ObservableObject, DataRepository {
         entity.name = guestData.name
         entity.email = guestData.email
         entity.phone = guestData.phone
+        entity.notes = guestData.notes
         
         return entity
     }

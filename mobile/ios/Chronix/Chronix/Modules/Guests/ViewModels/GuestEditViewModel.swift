@@ -13,11 +13,12 @@ final class GuestEditViewModel: ObservableObject {
     @Published var guestName: String
     @Published var email: String
     @Published var phone: String
+    @Published var notes: String
     
     @Published var isLoading = false
     @Published var errorMessage: String?
     
-    var navigationTitle: String { guest == nil ? "New Guest" : "Edit Guest" }
+    var navigationTitle: String { guest == nil ? String(localized: "New Guest") : String(localized: "Edit Guest") }
     
     private var guest: GuestEntity?
     private let dataRepository: DataRepository
@@ -29,10 +30,16 @@ final class GuestEditViewModel: ObservableObject {
         self.guestName = guest?.name ?? ""
         self.email = guest?.email ?? ""
         self.phone = guest?.phone ?? ""
+        self.notes = guest?.notes ?? ""
     }
     
     convenience init(guest: GuestEntity? = nil) {
         self.init(guest: guest, dataRepository: ChronixDataRepository())
+    }
+    
+    var hasChanges: Bool {
+        guestName != (guest?.name ?? "") || email != (guest?.email ?? "")
+            || phone != (guest?.phone ?? "") || notes != (guest?.notes ?? "")
     }
     
     func saveChanges() async -> Bool {
@@ -42,7 +49,8 @@ final class GuestEditViewModel: ObservableObject {
         let guestDetails = GuestDTO(
             name: guestName,
             email: email,
-            phone: phone.isEmpty ? nil : phone
+            phone: phone.isEmpty ? nil : phone,
+            notes: notes.isEmpty ? nil : notes
         )
         
         do {
@@ -56,7 +64,7 @@ final class GuestEditViewModel: ObservableObject {
             isLoading = false
             return true // Success
         } catch {
-            errorMessage = "Failed to save guest."
+            errorMessage = (error as? APIError)?.reason ?? String(localized: "Failed to save guest.")
             isLoading = false
             return false // Failure
         }

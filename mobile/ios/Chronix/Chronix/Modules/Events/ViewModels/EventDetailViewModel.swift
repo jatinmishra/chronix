@@ -14,6 +14,8 @@ public final class EventDetailViewModel: ObservableObject {
     @Published var isLoading = false
     @Published var errorMessage: String?
     @Published var showingEditSheet = false
+    @Published var place: Place?
+    @Published var placeFailed = false
     
     // This publisher will signal the view when deletion is successful.
     public let onDeletionSuccess = PassthroughSubject<Void, Never>()
@@ -31,6 +33,20 @@ public final class EventDetailViewModel: ObservableObject {
         self.init(event: event, dataRepository: ChronixDataRepository())
     }
     
+    func loadPlace() async {
+        placeFailed = false
+        guard let placeId = event.placeId else {
+            place = nil
+            return
+        }
+        do {
+            place = try await dataRepository.fetchPlace(id: placeId)
+        } catch {
+            place = nil
+            placeFailed = true
+        }
+    }
+    
     func deleteEvent() {
         isLoading = true
         errorMessage = nil
@@ -41,7 +57,7 @@ public final class EventDetailViewModel: ObservableObject {
                 // On success, send a signal on the publisher.
                 onDeletionSuccess.send()
             } catch {
-                errorMessage = (error as? APIError)?.reason ?? "Failed to delete the event."
+                errorMessage = (error as? APIError)?.reason ?? String(localized: "Failed to delete the event.")
             }
             isLoading = false
         }

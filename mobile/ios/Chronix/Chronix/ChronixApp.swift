@@ -11,6 +11,10 @@ import SwiftUI
 struct ChronixApp: App {
     let persistenceController = PersistenceController.shared
     @StateObject private var dataRepository = ChronixDataRepository()
+    init() {
+        WatchSync.shared.activate()
+    }
+
     var body: some Scene {
         WindowGroup {
             MainView(dataRepository: dataRepository)

@@ -37,7 +37,7 @@ public final class GuestDetailViewModel: ObservableObject {
                 try await dataRepository.deleteGuest(guest)
                 onDeletionSuccess.send()
             } catch {
-                errorMessage = (error as? APIError)?.reason ?? "Failed to delete the guest."
+                errorMessage = (error as? APIError)?.reason ?? String(localized: "Failed to delete the guest.")
             }
             isLoading = false
         }

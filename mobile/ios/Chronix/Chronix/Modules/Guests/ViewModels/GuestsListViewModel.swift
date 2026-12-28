@@ -24,16 +24,17 @@ public final class GuestsListViewModel: ObservableObject {
     }
     
     func refreshData() {
+        Task { await refresh() }
+    }
+    
+    func refresh() async {
         isLoading = true
         errorMessage = nil
-        
-        Task {
-            do {
-                try await dataRepository.refreshGuests()
-            } catch {
-                errorMessage = (error as? APIError)?.reason ?? "Failed to fetch guests."
-            }
-            isLoading = false
+        do {
+            try await dataRepository.refreshGuests()
+        } catch {
+            errorMessage = (error as? APIError)?.reason ?? String(localized: "Could not reach the server. Showing saved guests.")
         }
+        isLoading = false
     }
 }
