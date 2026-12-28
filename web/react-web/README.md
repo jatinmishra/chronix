@@ -8,9 +8,11 @@ This repository contains the official web client for the **Chronix Event Managem
 
 - **Modern UI/UX**: A clean, sleek, and responsive interface built with Tailwind CSS.
 - **Full Authentication**: Secure login, signup, and session management.
-- **Event Management**: Full CRUD (Create, Read, Update, Delete) functionality for events in a user-friendly modal interface.
-- **Guest Management**: Full CRUD functionality for guests, displayed in a clean tabular format.
-- **Relationship Management**: Easily associate and manage guests for each event.
+- **Event Management**: Create, edit and delete events, with a month calendar and venue search.
+- **Guest Management**: Create, edit and delete guests.
+- **Relationship Management**: Invite guests to each event.
+- **REST or GraphQL**: Choose under Settings. Both implement one `ApiService` interface.
+- **Video invitation**: A preview of an animated invitation for an event.
 - **Client-Side Routing**: Fast and smooth navigation powered by Next.js App Router.
 - **Unsaved-changes warning**: The event and guest editors ask before discarding edits.
 - **Preferences**: Theme, language (English, Spanish, Hindi), time zone, week start, default event length, start view and event reminders. They are saved in the browser, not on the account. Reminders appear only while Chronix is open in a tab.
@@ -26,6 +28,7 @@ This project is built with a cutting-edge, production-grade frontend stack:
 - **UI Library**: [React 19](https://react.dev/)
 - **Styling**: [Tailwind CSS](https://tailwindcss.com/) (utility-first)
 - **State Management**: [React Context](https://react.dev/learn/passing-data-deeply-with-context) (authentication state)
+- **Video**: [Remotion](https://www.remotion.dev/) Player
 - **Icons**: [Lucide React](https://lucide.dev/) (lightweight SVG icons)
 
 ---
@@ -56,11 +59,18 @@ chronix-web/
 │   ├── video/              # Video invitation preview
 │   └── ui/                 # Reusable primitives (Button, Modal, Toasts, etc.)
 ├── hooks/
-│   └── useAuth.tsx         # Authentication hook and context
+│   ├── useAuth.tsx         # Authentication hook and context
+│   ├── usePreferences.ts   # Saved settings
+│   ├── useI18n.ts          # Translation and locale
+│   └── useDiscardGuard.ts  # Unsaved-changes warning
 ├── lib/
-│   ├── api.ts              # Central API client
+│   ├── api.ts              # REST client and the protocol switch
+│   ├── graphql.ts          # GraphQL client
 │   ├── events.ts           # Status, grouping and calendar maths
-│   └── datetime.ts         # Local time and API time
+│   ├── datetime.ts         # Local time and API time
+│   ├── preferences.ts      # Settings and their defaults
+│   ├── reminders.ts        # Which reminders are due
+│   └── i18n.ts             # Spanish and Hindi text
 ├── types/
 │   └── api.ts              # API model types
 ├── globals.css             # Global styles & Tailwind directives
@@ -94,7 +104,7 @@ cd chronix/web/react-web
 ### 2. Install Dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
 ---
@@ -108,6 +118,8 @@ Copy the example environment file and change the URL if your backend is elsewher
 ```bash
 cp .env.example .env.local
 ```
+
+`NEXT_PUBLIC_API_BASE_URL` is the REST address. GraphQL is expected at `/graphql` beside `/api`; set `NEXT_PUBLIC_GRAPHQL_URL` if it is elsewhere.
 
 ---
 

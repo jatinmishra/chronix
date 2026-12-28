@@ -1,6 +1,6 @@
 # Chronix API Backend
 
-Welcome to the official backend repository for the Chronix Event Management application. This server is built with **Swift** and the **Vapor** framework, providing a robust, secure, and scalable REST API to power the Chronix iOS, Android, and web clients.
+Welcome to the official backend repository for the Chronix Event Management application. This server is built with **Swift** and the **Vapor** framework, providing REST and GraphQL APIs that power the Chronix iOS, Android, and web clients.
 
 ---
 
@@ -10,6 +10,8 @@ Welcome to the official backend repository for the Chronix Event Management appl
 - **Event Management**: Full CRUD (Create, Read, Update, Delete) functionality for events.
 - **Guest Management**: Full CRUD functionality for guests.
 - **Relationship Management**: Associate multiple guests with events in a many-to-many relationship.
+- **Two APIs**: REST under `/api` and GraphQL at `/graphql`, running the same business logic.
+- **Place Search**: A cached, throttled proxy for OpenStreetMap.
 
 ---
 
@@ -21,6 +23,7 @@ This project is built with a modern, server-side Swift stack, focusing on perfor
 - **Database**: [PostgreSQL](https://www.postgresql.org/) – A powerful, open-source object-relational database system.
 - **ORM**: [Fluent](https://docs.vapor.codes/4.0/fluent/overview/) – Vapor's native object-relational mapping framework for interacting with the database.
 - **Authentication**: [JWT (JSON Web Tokens)](https://jwt.io/) – For securing API endpoints and managing user sessions.
+- **GraphQL**: [Graphiti](https://github.com/GraphQLSwift/Graphiti) and [GraphQL Swift](https://github.com/GraphQLSwift/GraphQL).
 - **API Documentation**: [VaporToOpenAPI](https://github.com/dankinsoid/VaporToOpenAPI) – For auto-generating interactive Swagger/OpenAPI documentation.
 
 ---
@@ -106,7 +109,7 @@ Follow these steps to get the backend running on your local machine for developm
 ### Prerequisites
 
 * Xcode (latest version)
-* Swift 5.10+
+* Swift 6.0+
 * PostgreSQL
 
 ---
@@ -135,9 +138,8 @@ psql -d postgres
 Now, run the following SQL commands:
 
 ```sql
-CREATE DATABASE chronix_db;
-CREATE USER chronix_user WITH PASSWORD 'password'; -- Use a strong password
-GRANT ALL PRIVILEGES ON DATABASE chronix_db TO chronix_user;
+CREATE USER chronix WITH PASSWORD 'chronix'; -- Use a strong password outside your own machine
+CREATE DATABASE chronix OWNER chronix;
 \q
 ```
 
@@ -189,7 +191,28 @@ Once the server is running, open your browser and go to:
 http://127.0.0.1:8080/stoplight
 ```
 
-Here you’ll find the interactive API documentation. `GET /health` reports whether the API can reach the database.
+Here you’ll find the interactive documentation for the REST API. `GET /health` reports whether the API can reach the database.
+
+---
+
+## GraphQL
+
+Send a `POST` to `/graphql`. Protected fields take the same `Authorization: Bearer <JWT>` header as REST.
+
+```bash
+curl http://127.0.0.1:8080/graphql -H 'Content-Type: application/json' -d '{"query":"{ health }"}'
+```
+
+| Queries | Mutations |
+|---|---|
+| `health`, `profile` | `signup`, `login`, `updateProfile` |
+| `events`, `event(id)` | `createEvent`, `updateEvent`, `deleteEvent` |
+| `guests`, `guest(id)` | `createGuest`, `updateGuest`, `deleteGuest` |
+| `searchPlaces(query)`, `place(placeId)` | `addGuestToEvent`, `removeGuestFromEvent` |
+
+The schema supports introspection, so GraphQL tools can browse it. Errors arrive with status 200 and an `extensions.code` such as `UNAUTHENTICATED` or `BAD_USER_INPUT`.
+
+A query may be at most 16 KB, 6 fields deep, with 10 root fields and one place lookup. See `Sources/App/GraphQL/QueryLimits.swift`.
 
 ---
 
@@ -205,9 +228,14 @@ DATABASE_URL="postgres://localhost/chronix_test?tlsmode=disable" JWT_SECRET=test
 ## Security notes
 
 - Events and guests are visible only to the user who created them.
-- Signup and login are limited to 10 attempts per minute per client.
+- Signup and login are limited to 10 attempts per minute per client address, counted across REST and GraphQL. Behind a proxy, all clients share one address.
+- Request bodies are limited to 32 KB.
 - Request logs hold method, path, status and duration only.
 
 ## Place search
 
 Places come from OpenStreetMap Nominatim. Its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows about one request per second and forbids search-as-you-type. Use another geocoder for real traffic.
+
+## Upgrading an existing database
+
+The `AddUserIDToGuest` migration gives each guest an owner, taken from the events they were invited to. **Guests who were never invited are left without an owner and are no longer listed.** Back up the database first.
