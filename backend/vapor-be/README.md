@@ -44,6 +44,7 @@ erDiagram
         DateTime start_date_time
         DateTime end_date_time
         String notes
+        String place_id
         UUID user_id FK
     }
 
@@ -52,6 +53,8 @@ erDiagram
         String name
         String email
         String phone
+        String notes
+        UUID user_id FK
     }
 
     event_guest_pivot {
@@ -60,6 +63,7 @@ erDiagram
     }
 
     users ||--o{ events : "has"
+    users ||--o{ guests : "owns"
     events }o--o{ event_guest_pivot : "links to"
     guests }o--o{ event_guest_pivot : "links to"
 ````
@@ -143,29 +147,11 @@ GRANT ALL PRIVILEGES ON DATABASE chronix_db TO chronix_user;
 
 The application uses a `.env` file to manage sensitive data like database credentials and JWT secrets.
 
-#### a. Create the `.env` file
-
-In the root directory of the project:
-
 ```bash
-touch .env
+cp .env.example .env
 ```
 
-#### b. Add the following content
-
-Replace the placeholder values with the credentials you created:
-
-```env
-# .env file
-
-# PostgreSQL Database URL
-# Format: postgres://USER:PASSWORD@HOST:PORT/DATABASE_NAME
-DATABASE_URL=postgres://chronix_user:password@localhost:5432/chronix_db
-
-# JWT Secret Key
-# This should be a long, random, and secure string.
-JWT_SECRET=your-super-secret-and-long-jwt-key
-```
+Set `DATABASE_URL` to the database you created, and set `JWT_SECRET` to the output of `openssl rand -base64 48`. Every variable is described in `.env.example`.
 
 ---
 
@@ -187,7 +173,7 @@ Start the Vapor server:
 swift run
 ```
 
-The server will start and automatically run migrations. It will typically run at:
+Outside production the server runs migrations on start. In production, run `swift run App migrate --env production` as part of the deployment. It will typically run at:
 
 ```
 http://127.0.0.1:8080
@@ -200,7 +186,28 @@ http://127.0.0.1:8080
 Once the server is running, open your browser and go to:
 
 ```
-http://127.0.0.1:8080/swagger/
+http://127.0.0.1:8080/stoplight
 ```
 
-Here you’ll find the interactive Swagger UI documentation.
+Here you’ll find the interactive API documentation. `GET /health` reports whether the API can reach the database.
+
+---
+
+## Tests
+
+The integration tests need their own Postgres database, with a name ending in `_test`. **They delete everything in it.**
+
+```bash
+createdb chronix_test
+DATABASE_URL="postgres://localhost/chronix_test?tlsmode=disable" JWT_SECRET=test-secret swift test
+```
+
+## Security notes
+
+- Events and guests are visible only to the user who created them.
+- Signup and login are limited to 10 attempts per minute per client.
+- Request logs hold method, path, status and duration only.
+
+## Place search
+
+Places come from OpenStreetMap Nominatim. Its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows about one request per second and forbids search-as-you-type. Use another geocoder for real traffic.

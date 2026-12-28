@@ -14,7 +14,8 @@ struct UsersController: RouteCollection {
         let users = routes.grouped("api", "users")
         
         // --- Public Routes ---
-        users.post("signup", use: signup)
+        let publicRoutes = users.grouped(RateLimitMiddleware(limit: 10, window: 60))
+        publicRoutes.post("signup", use: signup)
             .openAPI(
                 summary: "Register a new user",
                 description: "Creates a new user account.",
@@ -24,7 +25,7 @@ struct UsersController: RouteCollection {
                 responseContentType: .application(.json)
             )
         
-        let passwordProtected = users.grouped(UserAuthenticator())
+        let passwordProtected = publicRoutes.grouped(UserAuthenticator())
         passwordProtected.post("login", use: login)
             .openAPI(
                 summary: "Log in a user",
@@ -64,15 +65,20 @@ struct UsersController: RouteCollection {
         let password: String
         
         static func validations(_ validations: inout Validations) {
-            validations.add("name", as: String.self, is: !.empty)
+            validations.add("name", as: String.self, is: !.empty && .count(...200))
             validations.add("email", as: String.self, is: .email)
-            validations.add("password", as: String.self, is: .count(8...))
+            // bcrypt ignores everything past 72 bytes.
+            validations.add("password", as: String.self, is: .count(8...72))
         }
     }
     
     // DTO for updating the user's profile (New)
-    struct UpdateUserDTO: Content {
+    struct UpdateUserDTO: Content, Validatable {
         let name: String
+
+        static func validations(_ validations: inout Validations) {
+            validations.add("name", as: String.self, is: !.empty && .count(...200))
+        }
     }
     
     struct PublicUserDTO: Content { let id: UUID; let name: String; let email: String }
@@ -82,43 +88,21 @@ struct UsersController: RouteCollection {
     // MARK: - Public Methods
     func signup(req: Request) async throws -> PublicUserDTO {
         try CreateUserDTO.validate(content: req)
-        let createDTO = try req.content.decode(CreateUserDTO.self)
-        
-        guard try await User.query(on: req.db).filter(\.$email == createDTO.email).first() == nil else {
-            throw Abort(.conflict, reason: "A user with this email already exists.")
-        }
-        
-        let passwordHash = try Bcrypt.hash(createDTO.password)
-        let user = User(name: createDTO.name, email: createDTO.email, passwordHash: passwordHash)
-        
-        try await user.save(on: req.db)
-        return PublicUserDTO(id: try user.requireID(), name: user.name, email: user.email)
+        return try await UserService.signup(try req.content.decode(CreateUserDTO.self), on: req.db)
     }
-    
+
     func login(req: Request) async throws -> TokenDTO {
-        let user = try req.auth.require(User.self)
-        let payload = UserToken(
-            exp: .init(value: Date().addingTimeInterval(60 * 60 * 24)), // 24-hour token
-            sub: .init(value: try user.requireID().uuidString)
-        )
-        let token = try req.jwt.sign(payload)
-        return TokenDTO(token: token)
+        try UserService.token(for: try req.auth.require(User.self), on: req)
     }
-    
+
     // MARK: - Protected Methods (New)
     func updateProfile(req: Request) async throws -> PublicUserDTO {
         let user = try req.auth.require(User.self)
-        let updateDTO = try req.content.decode(UpdateUserDTO.self)
-        
-        user.name = updateDTO.name
-        
-        try await user.save(on: req.db)
-        
-        return PublicUserDTO(id: try user.requireID(), name: user.name, email: user.email)
+        try UpdateUserDTO.validate(content: req)
+        return try await UserService.update(user, with: try req.content.decode(UpdateUserDTO.self), on: req.db)
     }
-    
+
     func getProfile(req: Request) async throws -> PublicUserDTO {
-        let user = try req.auth.require(User.self)
-        return PublicUserDTO(id: try user.requireID(), name: user.name, email: user.email)
+        try UserService.publicUser(try req.auth.require(User.self))
     }
 }

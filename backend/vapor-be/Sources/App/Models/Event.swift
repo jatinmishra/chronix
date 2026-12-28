@@ -28,18 +28,22 @@ final class Event: Model, Content, @unchecked Sendable {
     
     @Parent(key: "user_id")
     var user: User
+    
+    @OptionalField(key: "place_id")
+    var placeId: String?
 
     @Siblings(through: EventGuest.self, from: \.$event, to: \.$guest)
     var guests: [Guest]
     
     init() { }
     
-    init(id: UUID? = nil, name: String, startDateTime: Date, endDateTime: Date, notes: String?, userID: User.IDValue) {
+    init(id: UUID? = nil, name: String, startDateTime: Date, endDateTime: Date, notes: String?, userID: User.IDValue, placeId: String?) {
         self.id = id
         self.name = name
         self.startDateTime = startDateTime
         self.endDateTime = endDateTime
         self.notes = notes
         self.$user.id = userID
+        self.placeId = placeId
     }
 }

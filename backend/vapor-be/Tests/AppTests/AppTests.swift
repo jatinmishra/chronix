@@ -1,100 +1,97 @@
 @testable import App
+import Fluent
 import XCTVapor
 
-final class AppTests: XCTestCase {
-    var app: Application!
-
-    // Hold onto the token for multi-step tests
-    var testUserToken: String?
-    var testUser: User?
-
-    override func setUp() async throws {
-        self.app = try await Application.testable()
-        // Create and log in a user for protected route tests
-        try await self.createAndLoginUser()
-    }
-
-    override func tearDown() async throws {
-        await self.app.asyncShutdown()
-        self.app = nil
-    }
-
-    func testUserSignup() async throws {
-        let signupDTO = UsersController.CreateUserDTO(name: "Test User 2", email: "test2@example.com", password: "password")
-        try await app.test(.POST, "api/users/signup", beforeRequest: { req in
-            try req.content.encode(signupDTO)
-        }, afterResponse: { res in
+final class AppTests: DatabaseTestCase {
+    func testSignupThenLogin() async throws {
+        let token = try await signIn("ada@example.com")
+        try await app.test(.GET, "api/users/profile", headers: bearer(token)) { res async throws in
             XCTAssertEqual(res.status, .ok)
-            let publicUser = try res.content.decode(UsersController.PublicUserDTO.self)
-            XCTAssertEqual(publicUser.name, "Test User 2")
-            XCTAssertEqual(publicUser.email, "test2@example.com")
-        })
-    }
-
-    func testLogin() async throws {
-        // The user was already logged in via setUp
-        XCTAssertNotNil(self.testUserToken)
-    }
-
-    func testCreateEventFailsWithoutAuth() async throws {
-        let eventDTO = EventsController.EventDTO(name: "Secret Meetup", startDateTime: Date(), endDateTime: Date().addingTimeInterval(3600), notes: "No token!")
-        try await app.test(.POST, "api/events", beforeRequest: { req in
-            try req.content.encode(eventDTO)
-        }, afterResponse: { res in
-            XCTAssertEqual(res.status, .unauthorized)
-        })
-    }
-    
-    func testEventAndGuestFlow() async throws {
-        guard let token = self.testUserToken else {
-            XCTFail("Authentication token not found."); return
+            XCTAssertEqual(try res.content.decode(UsersController.PublicUserDTO.self).email, "ada@example.com")
         }
-        
-        // 1. Create a Guest
-        let guest = Guest(name: "John Appleseed", phone: "1234567890", email: "john@apple.com", notes: "First guest")
-        let createdGuest: Guest = try await app.test(.POST, "api/guests", headers: ["Authorization": "Bearer \(token)"]) { req in
-            try req.content.encode(guest)
-        }.content.decode()
-        
-        XCTAssertEqual(createdGuest.name, "John Appleseed")
-        
-        // 2. Create an Event
-        let eventDTO = EventsController.EventDTO(name: "WWDC Keynote", startDateTime: Date(), endDateTime: Date().addingTimeInterval(7200), notes: "Swift announcements")
-        let createdEvent: EventsController.EventDTO = try await app.test(.POST, "api/events", headers: ["Authorization": "Bearer \(token)"]) { req in
-            try req.content.encode(eventDTO)
-        }.content.decode()
+    }
 
-        XCTAssertEqual(createdEvent.name, "WWDC Keynote")
-        guard let eventID = createdEvent.id, let guestID = createdGuest.id else {
-            XCTFail("Could not get IDs from created models"); return
+    func testProtectedRoutesNeedAToken() async throws {
+        for path in ["api/events", "api/guests", "api/places/search?q=london"] {
+            try await app.test(.GET, path) { res async in
+                XCTAssertEqual(res.status, .unauthorized, path)
+            }
         }
+    }
 
-        // 3. Add Guest to Event
-        try await app.test(.POST, "api/events/\(eventID)/guests/\(guestID)", headers: ["Authorization": "Bearer \(token)"]) { res in
+    func testEventWithGuestAndPlace() async throws {
+        let token = try await signIn("ada@example.com")
+        let guest = try await createGuest(token)
+        let event = try await createEvent(token, guestIDs: [guest.id!], placeId: "W123")
+
+        XCTAssertEqual(event.placeId, "W123")
+        XCTAssertEqual(event.guests?.map(\.name), ["Grace"])
+
+        // Adding the same guest again is harmless.
+        try await app.test(.POST, "api/events/\(event.id!)/guests/\(guest.id!)", headers: bearer(token)) { res async in
             XCTAssertEqual(res.status, .created)
         }
-        
-        // 4. Verify Guest is in Event
-        let finalEvent: EventsController.EventDTO = try await app.test(.GET, "api/events/\(eventID)", headers: ["Authorization": "Bearer \(token)"])
-            .content.decode()
-        
-        XCTAssertEqual(finalEvent.guests?.count, 1)
-        XCTAssertEqual(finalEvent.guests?.first?.name, "John Appleseed")
     }
-    
-    // Helper function to create and login a user for tests
-    private func createAndLoginUser() async throws {
-        let password = "password123"
-        let user = User(name: "Test User", email: "test@example.com", passwordHash: try Bcrypt.hash(password))
-        try await user.save(on: app.db)
-        self.testUser = user
-        
-        let loginDTO = UsersController.LoginRequestDTO(email: user.email, password: password)
-        let res = try await app.test(.POST, "api/users/login", beforeRequest: { req in
-            try req.content.encode(loginDTO)
+
+    func testUsersCannotSeeOrUseEachOthersData() async throws {
+        let ada = try await signIn("ada@example.com")
+        let eve = try await signIn("eve@example.com")
+        let guest = try await createGuest(ada)
+        let event = try await createEvent(ada)
+
+        try await app.test(.GET, "api/guests", headers: bearer(eve)) { res async throws in
+            XCTAssertTrue(try res.content.decode([GuestDTO].self).isEmpty)
+        }
+        for path in ["api/guests/\(guest.id!)", "api/events/\(event.id!)"] {
+            try await app.test(.DELETE, path, headers: bearer(eve)) { res async in
+                XCTAssertEqual(res.status, .notFound, path)
+            }
+        }
+        let body = EventDTO(name: "Borrowed", startDateTime: .now, endDateTime: .now + 3600, guestIDs: [guest.id!])
+        try await app.test(.POST, "api/events", headers: bearer(eve), beforeRequest: { req in
+            try req.content.encode(body)
+        }, afterResponse: { res async in
+            XCTAssertEqual(res.status, .badRequest)
         })
-        
-        let tokenDTO = try res.content.decode(UsersController.TokenDTO.self)
-        self.testUserToken = tokenDTO.token
+    }
+
+    func testUpdateRejectsEndBeforeStartAndBadPlaceID() async throws {
+        let token = try await signIn("ada@example.com")
+        let event = try await createEvent(token)
+        let invalid = [
+            EventDTO(name: "Backwards", startDateTime: .now, endDateTime: .now - 3600),
+            EventDTO(name: "Injected", startDateTime: .now, endDateTime: .now + 3600, placeId: "W1&q=x"),
+        ]
+        for body in invalid {
+            try await app.test(.PUT, "api/events/\(event.id!)", headers: bearer(token), beforeRequest: { req in
+                try req.content.encode(body)
+            }, afterResponse: { res async in
+                XCTAssertEqual(res.status, .badRequest, body.name)
+            })
+        }
+    }
+
+    func testDuplicateGuestEmailIsAConflictPerUser() async throws {
+        let ada = try await signIn("ada@example.com")
+        let eve = try await signIn("eve@example.com")
+        _ = try await createGuest(ada)
+        _ = try await createGuest(eve)
+        try await app.test(.POST, "api/guests", headers: bearer(ada), beforeRequest: { req in
+            try req.content.encode(GuestDTO(name: "Again", email: "grace@example.com"))
+        }, afterResponse: { res async in
+            XCTAssertEqual(res.status, .conflict)
+        })
+    }
+
+    func testLoginIsRateLimited() async throws {
+        var last = HTTPStatus.ok
+        for _ in 1...11 {
+            try await app.test(.POST, "api/users/login", beforeRequest: { req in
+                try req.content.encode(UsersController.LoginRequestDTO(email: "no@example.com", password: "wrong-password"))
+            }, afterResponse: { res async in
+                last = res.status
+            })
+        }
+        XCTAssertEqual(last, .tooManyRequests)
     }
 }

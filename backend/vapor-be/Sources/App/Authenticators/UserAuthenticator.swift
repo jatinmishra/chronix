@@ -20,19 +20,9 @@ struct UserAuthenticator: AsyncRequestAuthenticator {
         // Decode the login information from the request body.
         let loginDTO = try request.content.decode(UsersController.LoginRequestDTO.self)
 
-        // Find the user by email.
-        guard let user = try await User.query(on: request.db)
-            .filter(\.$email == loginDTO.email)
-            .first() else {
-            return // User not found, do not authenticate.
+        if let user = try await UserService.authenticate(email: loginDTO.email, password: loginDTO.password,
+                                                        on: request.db) {
+            request.auth.login(user)
         }
-
-        // Verify password.
-        guard try user.verify(password: loginDTO.password) else {
-            return // Password incorrect, do not authenticate.
-        }
-
-        // Log the user in.
-        request.auth.login(user)
     }
 }

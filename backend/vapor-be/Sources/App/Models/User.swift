@@ -44,12 +44,6 @@ extension User: ModelAuthenticatable {
         \User.$passwordHash
     }
     func verify(password: String) throws -> Bool {
-        print("--- DEBUG: Verifying password for user: \(self.email) ---")
-        print("--- DEBUG: Stored hash is: \(self.passwordHash) ---")
-        
-        let result = try Bcrypt.verify(password, created: self.passwordHash)
-        
-        print("--- DEBUG: Bcrypt verification result: \(result) ---")
-        return result
+        try Bcrypt.verify(password, created: self.passwordHash)
     }
 }
