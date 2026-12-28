@@ -31,6 +31,38 @@ chronix/
 
 ```
 
+## 🚀 Quick start
+
+Start the backend first, then the web or iOS app. Each part's README covers setup.
+
+| Part | Run | Test |
+|---|---|---|
+| Backend | `cd backend/vapor-be && swift run` | `swift test` (see [backend README](backend/vapor-be/README.md#tests)) |
+| Web | `cd web/react-web && npm ci && npm run dev` | `npm run lint && npm run typecheck && npm test` |
+| iOS + watch | open `mobile/ios/Chronix/Chronix.xcodeproj` | build the `Chronix` scheme |
+
+## 🎓 What to study here
+
+| Topic | Where |
+|---|---|
+| Authentication and per-user data access | `backend/vapor-be/Sources/App/Controllers` |
+| Data migrations | `Migrations/AddUserIDToGuest.swift` |
+| Calling a third-party API politely (cache, throttle) | `Controllers/PlacesController.swift` |
+| Integration tests | `backend/vapor-be/Tests` |
+| Time zones in web forms | `web/react-web/lib/datetime.ts` |
+| Offline storage and watch sync | `mobile/ios/Chronix/Chronix/Modules/Core` |
+
+## 🧭 Good next exercises
+
+These are left out on purpose or not done yet:
+
+- Pagination for event and guest lists
+- Refresh tokens, and an `HttpOnly` cookie instead of `localStorage` on the web
+- A shared rate-limit and cache store (Redis) for more than one API instance
+- Exporting the video invitation (the web app previews it only)
+- A test target for the iOS app
+- Production deployment: TLS, a managed database, and a release API URL for the iOS app
+
 ## Demo
 
 ### Web
