@@ -1,54 +1,80 @@
 'use client';
 
-import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
-import { apiService } from '@/lib/api';
+import { useState, useEffect, useCallback, createContext, useContext, ReactNode } from 'react';
+import { apiService, TOKEN_KEY, UNAUTHORIZED_EVENT } from '@/lib/api';
+import type { CreateUserDTO, LoginRequestDTO, User } from '@/types/api';
 
-const AuthContext = createContext<any>(null);
+interface AuthState {
+    user: User | null;
+    /** True until a stored token has been checked. */
+    isLoading: boolean;
+    login: (credentials: LoginRequestDTO) => Promise<void>;
+    signup: (user: CreateUserDTO) => Promise<void>;
+    logout: () => void;
+    setUser: (user: User) => void;
+}
+
+const AuthContext = createContext<AuthState | null>(null);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-    const [user, setUser] = useState(null);
-    const [token, setToken] = useState<string | null>(null);
+    const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    
-    useEffect(() => {
-        setToken(localStorage.getItem('authToken'));
+
+    const logout = useCallback(() => {
+        localStorage.removeItem(TOKEN_KEY);
+        setUser(null);
     }, []);
 
+    // Restore the session once on page load.
     useEffect(() => {
-        const loadUser = async () => {
-            if (token) {
+        const restore = async () => {
+            if (localStorage.getItem(TOKEN_KEY)) {
                 try {
-                    const profile = await apiService.getProfile();
-                    setUser(profile);
+                    setUser(await apiService.getProfile());
                 } catch (error) {
-                    console.error("Failed to fetch profile", error);
-                    logout();
+                    // A rejected token signs out through UNAUTHORIZED_EVENT. Anything else
+                    // (server restarting, no network) keeps it, so a reload can try again.
+                    console.error('Failed to fetch profile', error);
                 }
             }
             setIsLoading(false);
         };
-        loadUser();
-    }, [token]);
+        restore();
+    }, []);
 
-    const login = async (credentials: any) => {
+    useEffect(() => {
+        window.addEventListener(UNAUTHORIZED_EVENT, logout);
+        return () => window.removeEventListener(UNAUTHORIZED_EVENT, logout);
+    }, [logout]);
+
+    // Follow sign-in and sign-out from other tabs, which share the token.
+    useEffect(() => {
+        const sync = (event: StorageEvent) => {
+            if (event.key === TOKEN_KEY) window.location.reload();
+        };
+        window.addEventListener('storage', sync);
+        return () => window.removeEventListener('storage', sync);
+    }, []);
+
+    const login = async (credentials: LoginRequestDTO) => {
         const { token } = await apiService.login(credentials);
-        localStorage.setItem('authToken', token);
-        setToken(token);
+        localStorage.setItem(TOKEN_KEY, token);
+        setUser(await apiService.getProfile());
     };
 
-    const signup = async (userData: any) => {
-        await apiService.signup(userData);
-    };
-    
-    const logout = () => {
-        localStorage.removeItem('authToken');
-        setToken(null);
-        setUser(null);
+    const signup = async (newUser: CreateUserDTO) => {
+        await apiService.signup(newUser);
     };
 
-    const value = { user, token, isLoading, login, signup, logout, setUser };
-    
-    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+    return (
+        <AuthContext.Provider value={{ user, isLoading, login, signup, logout, setUser }}>
+            {children}
+        </AuthContext.Provider>
+    );
 };
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = () => {
+    const context = useContext(AuthContext);
+    if (!context) throw new Error('useAuth must be used inside <AuthProvider>.');
+    return context;
+};

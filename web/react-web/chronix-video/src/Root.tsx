@@ -17,7 +17,7 @@ export const RemotionRoot: React.FC = () => {
 				// Pass the schema for validation in the Remotion Studio
 				schema={eventVideoSchema}
 				defaultProps={{
-					eventName: 'Chronix Project Kickoff',
+					name: 'Chronix Project Kickoff',
 					startDateTime: '2025-08-11T09:30:00Z',
 					notes: 'Team meeting to discuss the monorepo structure.',
 					// Add the new guests prop

@@ -23,74 +23,14 @@ export const eventVideoSchema = z.object({
   notes: z.string().optional(),
   guests: z.array(z.object({ id: z.string(), name: z.string() })).optional(),
   primaryColor: zColor(),
+  locale: z.string().optional(),
+  timeZone: z.string().optional(),
+  guestsLabel: z.string().optional(),
+  /** "{count}" is replaced with the number of guests not shown. */
+  moreLabel: z.string().optional(),
 });
 
 // --- Enhanced Animated Components ---
-
-const AnimatedBackground: React.FC<{ primaryColor: string }> = ({ primaryColor }) => {
-  const frame = useCurrentFrame();
-  
-  // Gradient animation
-  const gradientRotation = interpolate(frame, [0, 300], [0, 360]);
-  
-  // Floating particles animation
-  const particle1Y = interpolate(frame, [0, 300], [0, -100], { 
-    extrapolateRight: 'clamp',
-    easing: Easing.inOut(Easing.ease) 
-  });
-  const particle2Y = interpolate(frame, [0, 300], [0, -80], { 
-    extrapolateRight: 'clamp',
-    easing: Easing.inOut(Easing.ease) 
-  });
-  
-  return (
-    <AbsoluteFill>
-      {/* Animated gradient background */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: `linear-gradient(${gradientRotation}deg, 
-            ${primaryColor}15 0%, 
-            ${primaryColor}08 35%, 
-            transparent 70%
-          )`,
-        }}
-      />
-      
-      {/* Floating geometric shapes */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '20%',
-          left: '10%',
-          width: '150px',
-          height: '150px',
-          borderRadius: '30px',
-          background: `${primaryColor}12`,
-          transform: `translateY(${particle1Y}px) rotate(${gradientRotation * 0.5}deg)`,
-          filter: 'blur(1px)',
-        }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '15%',
-          right: '8%',
-          width: '120px',
-          height: '120px',
-          borderRadius: '50%',
-          background: `${primaryColor}10`,
-          transform: `translateY(${particle2Y}px) rotate(${-gradientRotation * 0.3}deg)`,
-          filter: 'blur(1px)',
-        }}
-      />
-    </AbsoluteFill>
-  );
-};
 
 const ModernTitle: React.FC<{ title: string; primaryColor: string }> = ({ title, primaryColor }) => {
   const frame = useCurrentFrame();
@@ -179,10 +119,6 @@ const ModernTitle: React.FC<{ title: string; primaryColor: string }> = ({ title,
                 color: '#1F2937',
                 opacity: wordOpacity,
                 display: 'inline-block',
-                background: `linear-gradient(135deg, #1F2937 0%, ${primaryColor} 100%)`,
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                backgroundClip: 'text',
                 lineHeight: 1.1,
                 textAlign: 'center',
               }}
@@ -198,7 +134,7 @@ const ModernTitle: React.FC<{ title: string; primaryColor: string }> = ({ title,
         style={{
           width: underlineWidth,
           height: '4px',
-          background: `linear-gradient(90deg, ${primaryColor}, ${primaryColor}60)`,
+          background: primaryColor,
           borderRadius: '2px',
           margin: '0 auto',
           opacity: underlineOpacity,
@@ -209,7 +145,7 @@ const ModernTitle: React.FC<{ title: string; primaryColor: string }> = ({ title,
   );
 };
 
-const StyledDateTime: React.FC<{ dateTime: string; primaryColor: string }> = ({ dateTime, primaryColor }) => {
+const StyledDateTime: React.FC<{ dateTime: string; primaryColor: string; locale: string; timeZone?: string }> = ({ dateTime, primaryColor, locale, timeZone }) => {
   const frame = useCurrentFrame();
   const opacity = spring({ frame, fps: 30, from: 0, to: 1, durationInFrames: 30 });
   
@@ -219,13 +155,15 @@ const StyledDateTime: React.FC<{ dateTime: string; primaryColor: string }> = ({ 
     extrapolateRight: 'clamp' // Clamp to prevent further movement
   });
   
-  const formattedDate = new Date(dateTime).toLocaleDateString('en-US', {
+  const formattedDate = new Date(dateTime).toLocaleDateString(locale, {
+    timeZone,
     weekday: 'long',
     month: 'long',
     day: 'numeric',
   });
   
-  const formattedTime = new Date(dateTime).toLocaleTimeString('en-US', {
+  const formattedTime = new Date(dateTime).toLocaleTimeString(locale, {
+    timeZone,
     hour: '2-digit',
     minute: '2-digit',
   });
@@ -278,7 +216,7 @@ const StyledDateTime: React.FC<{ dateTime: string; primaryColor: string }> = ({ 
   );
 };
 
-const EnhancedGuestList: React.FC<{ guests: {id: string, name: string}[]; primaryColor: string }> = ({ guests, primaryColor }) => {
+const EnhancedGuestList: React.FC<{ guests: {id: string, name: string}[]; primaryColor: string; heading: string; more: string }> = ({ guests, primaryColor, heading, more }) => {
   const frame = useCurrentFrame();
   
   if (!guests || guests.length === 0) return null;
@@ -335,7 +273,7 @@ const EnhancedGuestList: React.FC<{ guests: {id: string, name: string}[]; primar
               letterSpacing: '0.5px',
             }}
           >
-            Featured Guests
+            {heading}
           </span>
         </div>
       </div>
@@ -397,7 +335,7 @@ const EnhancedGuestList: React.FC<{ guests: {id: string, name: string}[]; primar
                   width: '50px',
                   height: '50px',
                   borderRadius: '50%',
-                  background: `linear-gradient(135deg, ${primaryColor}40, ${primaryColor}60)`,
+                  background: `${primaryColor}1A`,
                   marginBottom: '10px',
                   display: 'flex',
                   alignItems: 'center',
@@ -405,7 +343,7 @@ const EnhancedGuestList: React.FC<{ guests: {id: string, name: string}[]; primar
                   fontFamily,
                   fontSize: '20px',
                   fontWeight: '700',
-                  color: 'white',
+                  color: primaryColor,
                 }}
               >
                 {guest.name.charAt(0).toUpperCase()}
@@ -450,7 +388,7 @@ const EnhancedGuestList: React.FC<{ guests: {id: string, name: string}[]; primar
               borderRadius: '50px',
             }}
           >
-            +{guests.length - 6} more attendees
+            {more.replace('{count}', String(guests.length - 6))}
           </div>
         </div>
       )}
@@ -482,10 +420,9 @@ const FloatingIcon: React.FC<{ primaryColor: string }> = ({ primaryColor }) => {
         top: '3%',
         left: '50%',
         transform: `translateX(-50%) scale(${scale}) translateY(${float}px)`,
-        background: `linear-gradient(135deg, ${primaryColor}, ${primaryColor}dd)`,
+        background: primaryColor,
         padding: '25px',
         borderRadius: '20px',
-        boxShadow: `0 15px 30px ${primaryColor}25`,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -521,6 +458,10 @@ export const EventVideo: React.FC<z.infer<typeof eventVideoSchema>> = ({
   guests = [],
   primaryColor,
   notes,
+  locale = 'en-US',
+  timeZone,
+  guestsLabel = 'Featured Guests',
+  moreLabel = '+{count} more attendees',
 }) => {
   const frame = useCurrentFrame();
   const { durationInFrames } = useVideoConfig();
@@ -528,12 +469,9 @@ export const EventVideo: React.FC<z.infer<typeof eventVideoSchema>> = ({
   return (
     <AbsoluteFill
       style={{
-        background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)',
+        background: '#F8FAFC',
       }}
     >
-      {/* Animated background elements */}
-      <AnimatedBackground primaryColor={primaryColor} />
-
       {/* Floating icon */}
       <Sequence from={0}>
         <FloatingIcon primaryColor={primaryColor} />
@@ -546,12 +484,12 @@ export const EventVideo: React.FC<z.infer<typeof eventVideoSchema>> = ({
 
       {/* Styled date time - properly positioned and stable */}
       <Sequence from={60}>
-        <StyledDateTime dateTime={startDateTime} primaryColor={primaryColor} />
+        <StyledDateTime dateTime={startDateTime} primaryColor={primaryColor} locale={locale} timeZone={timeZone} />
       </Sequence>
 
       {/* Enhanced guest list */}
       <Sequence from={100}>
-        <EnhancedGuestList guests={guests} primaryColor={primaryColor} />
+        <EnhancedGuestList guests={guests} primaryColor={primaryColor} heading={guestsLabel} more={moreLabel} />
       </Sequence>
 
       {/* Optional notes */}

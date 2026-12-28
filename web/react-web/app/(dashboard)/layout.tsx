@@ -1,9 +1,10 @@
 'use client';
 
+import { useI18n } from '@/hooks/useI18n';
 import { useAuth } from '@/hooks/useAuth';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { Sidebar } from '@/components/shared/Sidebar';
+import { AppShell } from '@/components/layout/AppShell';
 
 export default function DashboardLayout({
   children,
@@ -12,6 +13,7 @@ export default function DashboardLayout({
 }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+    const { t } = useI18n();
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -20,15 +22,8 @@ export default function DashboardLayout({
   }, [user, isLoading, router]);
 
   if (isLoading || !user) {
-    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+    return <div className="flex items-center justify-center min-h-screen">{t('Loading…')}</div>;
   }
 
-  return (
-    <div className="flex h-screen bg-secondary">
-      <Sidebar />
-      <main className="flex-1 p-8 overflow-y-auto">
-        {children}
-      </main>
-    </div>
-  );
+  return <AppShell>{children}</AppShell>;
 }
